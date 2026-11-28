@@ -247,6 +247,7 @@ await p.click('#app .tab[data-tab="settings"]'); await wait(700);
 await tap('[data-act="open-pro"]'); await wait(600);
 await p.fill('#pro-code', 'omega-demo'); await sheetTap('[data-act="redeem"]'); await wait(1300);
 ok('code unlocks Pro', (await text('#app .page.current .plan-badge')).includes('Pro'));
+ok('Pro shows 30 AI scans a day', (await text('#app .page.current .sg-note')).includes('30 AI scans a day'));
 
 // --- Pro: any number of sports, plus custom sports ---
 await tap('[data-act="look"]'); await wait(800);
@@ -292,6 +293,14 @@ ok('no scan limit note on Pro', !(await p.$('#app .page.current .scan-left')));
 ok('no ads on Pro', !(await p.$('#app .page.current .ad-slot')));
 ok('full history on Pro', !(await p.$('#app .page.current .lock-row')) && (await p.$$('#app .page.current .log-row')).length > 30);
 await shot('16-log-pro-day');
+// --- Pro daily AI limit (30): seed 30 scans used today, then reload ---
+await p.evaluate(() => { const t = new Date(), k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; localStorage.setItem('omega.demo.usage', JSON.stringify({ day: k, used: 30 })); });
+await p.reload(); await p.evaluate(() => document.fonts.ready); await wait(1500);
+ok('Pro sees scans left near the limit', (await text('#app .scan-left')).includes('0 of 30'));
+await tap('.actions [data-act="open-pro"]'); await wait(700);
+ok('Pro limit sheet explains the 30 a day', (await text('#app .sheet h2')) === 'Daily AI limit reached' && (await text('#app .sheet .confirm-text')).includes('30 AI scans a day'));
+await shot('22-pro-limit');
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
 await p.click('#app .tab[data-tab="settings"]'); await wait(700);
 await tap('[data-act="logout"]'); await wait(600); await sheetTap('[data-act="logout-now"]'); await wait(1200);
 ok('log out returns to login', (await p.getAttribute('#app .page.current', 'data-screen')) === 'login');

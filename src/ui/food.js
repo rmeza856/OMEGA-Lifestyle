@@ -73,7 +73,7 @@ function entryRow(e, isNew) {
   <span class="entry-nums"><b>${fmt(e.kcal)}</b><small>${fmt(e.p)} P · ${fmt(e.c)} C</small></span></button></li>`;
 }
 function snapButton() {
-  if (!isPro() && scansLeft() <= 0) return `<button class="btn btn-accent" data-act="open-pro" data-reason="limit">${ic('camera', 19)}Snap a meal</button>`;
+  if (scansLeft() <= 0) return `<button class="btn btn-accent" data-act="open-pro" data-reason="limit">${ic('camera', 19)}Snap a meal</button>`;
   return `<label class="btn btn-accent" for="snap-file">${ic('camera', 19)}Snap a meal</label>`;
 }
 export const fileInput = id => `<input type="file" id="${id}" accept="image/*" data-change="snap" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">`;
@@ -96,7 +96,7 @@ function foodToday() {
   </section>
   <div class="actions">${snapButton()}<button class="btn btn-quiet" data-act="manual">${ic('pencil', 17)}Type it in</button></div>
   ${fileInput('snap-file')}
-  ${isPro() ? '' : `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} free AI scans left today · <button data-act="open-pro" data-reason="scans">Get more</button></p>`}
+  ${isPro() ? (left <= 5 ? `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} AI scans left today</p>` : '') : `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} free AI scans left today · <button data-act="open-pro" data-reason="scans">Get more</button></p>`}
   <div class="list-head"><span>Today</span><span data-k="count">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span></div>
   ${list.length ? `<ul class="entries" data-k="entries">${list.map(e => entryRow(e)).join('')}</ul>` : `<div class="empty"><b>Nothing logged yet</b>Snap a photo of your meal or a nutrition label, or type it in.</div>`}`;
 }
@@ -256,7 +256,7 @@ async function runPhoto() {
 CHG.snap = async input => {
   const file = input.files && input.files[0]; input.value = '';
   if (!file) return;
-  if (!isPro() && scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
+  if (scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
   let img;
   try { img = await prepImage(file); } catch { toast(`${ic('info', 16, 2.2)}That photo couldn’t be opened. Try another.`); return; }
   S.ai = { phase: 'scan', img: img.dataUrl, base64: img.base64, mediaType: img.mediaType, thumb: img.thumb, note: '' };
@@ -265,7 +265,7 @@ CHG.snap = async input => {
 };
 ACT.recheck = () => {
   const a = S.ai; if (!a) return;
-  if (!isPro() && scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
+  if (scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
   a.note = (sheetEl().querySelector('#ai-note') || {}).value || '';
   a.phase = 'scan'; renderSheet(); runPhoto();
 };
@@ -302,7 +302,7 @@ ACT.recent = b => { const r = recents()[Number(b.dataset.i)]; if (r) addEntry({ 
 ACT['m-estimate'] = async b => {
   const sh = sheetEl(), name = sh.querySelector('#m-name'), msg = sh.querySelector('[data-k="m-msg"]');
   if (!name.value.trim()) { msg.className = 'msg bad'; msg.textContent = 'Type what you ate first, like “turkey sandwich”.'; name.focus(); return; }
-  if (!isPro() && scansLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  if (scansLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
   const fields = sh.querySelectorAll('.m-f'); fields.forEach(f => f.classList.add('busy')); b.disabled = true;
   const r = await app.B.aiText({ text: name.value.trim() });
   fields.forEach(f => f.classList.remove('busy')); b.disabled = false;

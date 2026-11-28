@@ -24,7 +24,7 @@ R.settings = () => {
   <div class="pg">
     <div class="sgroup"><p class="sg-title">Plan</p><div class="sg">
       <div class="sg-row"><span>${isPro() ? `<span class="plan-badge pro">${ic('check', 12, 3)}OMEGA Pro</span>` : '<span class="plan-badge">OMEGA Free</span>'}</span><button class="lh-btn" data-act="open-pro">${isPro() ? 'Details' : 'Upgrade or enter a code'}</button></div>
-    </div><p class="sg-note">${isPro() ? 'Unlimited AI scans, full history, no ads.' : `${limits().scansPerDay} AI scans a day, Food plus ${limits().sports} sports, the last ${limits().logDays} days of history, and ads.`}</p></div>
+    </div><p class="sg-note">${isPro() ? `${limits().scansPerDay} AI scans a day, any number of sports, full history, no ads.` : `${limits().scansPerDay} AI scans a day, Food plus ${limits().sports} sports, the last ${limits().logDays} days of history, and ads.`}</p></div>
 
     <div class="sgroup"><p class="sg-title">Sports</p><div class="sg sp-list">${sportRows()}</div><p class="sg-note">${sportsNote()}</p></div>
 

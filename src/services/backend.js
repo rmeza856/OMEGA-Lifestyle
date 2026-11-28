@@ -9,7 +9,7 @@ export function createBackend(cfg = {}) {
 }
 
 const DEMO_CODES = ['OMEGA-DEMO'];
-const FREE_SCANS = 3, PRO_SCANS = 100;
+const FREE_SCANS = 3, PRO_SCANS = 30;
 
 function demo() {
   const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };

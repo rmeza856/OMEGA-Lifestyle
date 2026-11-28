@@ -1,16 +1,19 @@
 // OMEGA Lifestyle server function: AI food estimates (photo, nutrition label, typed description), daily scan limits,
 // and account deletion. Deploy as an Edge Function named "omega". Needs the ANTHROPIC_API_KEY secret.
-// Optional secrets: AI_MODEL (default claude-opus-5-5), AI_EFFORT (default medium),
-// FREE_DAILY_SCANS (default 3), PRO_DAILY_SCANS (default 100).
+// Optional secrets: AI_MODEL for Pro scans (default claude-opus-5-5), FREE_AI_MODEL for Free scans
+// (default claude-haiku-5-5, about 40 times cheaper), AI_EFFORT (default medium),
+// FREE_DAILY_SCANS (default 3), PRO_DAILY_SCANS (default 30).
+// To give Free the same model as Pro, set FREE_AI_MODEL to claude-opus-5-5.
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 
-const MODEL = Deno.env.get("AI_MODEL") ?? "claude-opus-5-5";
+const PRO_MODEL = Deno.env.get("AI_MODEL") ?? "claude-opus-5-5";
+const FREE_MODEL = Deno.env.get("FREE_AI_MODEL") ?? "claude-haiku-5-5";
 const EFFORT = (Deno.env.get("AI_EFFORT") ?? "medium") as "low" | "medium" | "high";
 const FREE_DAILY = Number(Deno.env.get("FREE_DAILY_SCANS") ?? 3);
-const PRO_DAILY = Number(Deno.env.get("PRO_DAILY_SCANS") ?? 100);
+const PRO_DAILY = Number(Deno.env.get("PRO_DAILY_SCANS") ?? 30);
 // Server-side refusal fallback is available on the Opus/Sonnet/Fable models, not on Haiku.
-const USE_FALLBACK = !MODEL.includes("haiku");
+const usesFallback = (model: string) => !model.includes("haiku");
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -63,16 +66,16 @@ function validTz(tz: unknown): string {
   try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return tz; } catch { return "UTC"; }
 }
 
-async function askClaude(system: string, content: Anthropic.Beta.BetaContentBlockParam[], schema: Record<string, unknown>) {
+async function askClaude(model: string, system: string, content: Anthropic.Beta.BetaContentBlockParam[], schema: Record<string, unknown>) {
   const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
   const params: Record<string, unknown> = {
-    model: MODEL,
+    model,
     max_tokens: 8000,
     system,
     output_config: { effort: EFFORT, format: { type: "json_schema", schema } },
     messages: [{ role: "user", content }],
   };
-  if (USE_FALLBACK) { params.betas = ["server-side-fallback-2026-07-01"]; params.fallbacks = "default"; }
+  if (usesFallback(model)) { params.betas = ["server-side-fallback-2026-07-01"]; params.fallbacks = "default"; }
   // deno-lint-ignore no-explicit-any
   const response: any = await client.beta.messages.create(params as any);
   if (response.stop_reason === "refusal") return { error: "declined" as const };
@@ -110,6 +113,7 @@ Deno.serve(async (req) => {
     const { data: profile } = await admin.from("profiles").select("plan").eq("id", user.id).maybeSingle();
     const plan = profile?.plan === "pro" ? "pro" : "free";
     const limit = plan === "pro" ? PRO_DAILY : FREE_DAILY;
+    const model = plan === "pro" ? PRO_MODEL : FREE_MODEL;
     const { data: usedRaw, error: usedError } = await admin.rpc("ai_used_today", { p_user: user.id, p_tz: validTz(body.tz) });
     if (usedError) { console.error(usedError); return json({ error: "server" }, 500); }
     const used = Number(usedRaw ?? 0);
@@ -124,14 +128,14 @@ Deno.serve(async (req) => {
       const mediaType = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(body.media_type) ? body.media_type : "image/jpeg";
       if (!image || image.length > 7_000_000) return json({ error: "bad_request" }, 400);
       const note = typeof body.note === "string" ? body.note.slice(0, 200).trim() : "";
-      result = await askClaude(PHOTO_SYSTEM, [
+      result = await askClaude(model, PHOTO_SYSTEM, [
         { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
         { type: "text", text: note ? `Note from me: ${note}` : "What does this photo show, and what are the numbers?" },
       ], PHOTO_SCHEMA);
     } else {
       const text = typeof body.text === "string" ? body.text.slice(0, 300).trim() : "";
       if (!text) return json({ error: "bad_request" }, 400);
-      result = await askClaude(TEXT_SYSTEM, [{ type: "text", text: `I ate: ${text}` }], TEXT_SCHEMA);
+      result = await askClaude(model, TEXT_SYSTEM, [{ type: "text", text: `I ate: ${text}` }], TEXT_SCHEMA);
     }
     if ("error" in result) return json({ error: result.error, plan, used, limit }, result.error === "declined" ? 422 : 502);
 

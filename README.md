@@ -12,7 +12,7 @@
 - **Sport picker** after sign-up. Food is always on. Free tracks 2 sports; Pro any number. Each sport has a weekly goal of 1–7.
 - **Calendar:** a food dot plus a dot per sport in its color (3 dots and a "+" past 4 sports); a week gets its check when every sport met its goal.
 - **Settings:** sports (plus/minus; hiding a sport keeps its data), goals, day or night theme, type lists, backups, account.
-- **Free and Pro:** Free has 3 AI scans a day, Food + 2 sports, 7 days of history, 3 workouts and an ad spot. Pro is unlocked with a code for now.
+- **Free and Pro:** Free has 3 AI scans a day (Claude Haiku 5.5), Food + 2 sports, 7 days of history, 3 workouts and an ad spot. Pro has 30 AI scans a day on Claude Opus 5.5, any number of sports, full history, unlimited workouts and no ads. Planned prices: $18.99 a month or $90 for 6 months. Pro is unlocked with a code until payments are built.
 
 See **SETUP.md** to connect it to Supabase and Anthropic.
 
@@ -21,7 +21,7 @@ See **SETUP.md** to connect it to Supabase and Anthropic.
 npm install
 npm run dev          # local app in demo mode (leave public/config.js blank)
 npm run build        # production build in dist/
-npx vite preview --port 4173 & node tests/smoke.mjs   # 84-step end-to-end check
+npx vite preview --port 4173 & node tests/smoke.mjs   # 87-step end-to-end check
 node tests/make-icons.mjs                             # redraw the app icons from src/lib/art.js
 ```
 

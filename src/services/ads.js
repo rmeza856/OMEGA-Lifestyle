@@ -9,7 +9,7 @@ export const ADS = { provider: 'house' };
 export function adSlot(placement) {
   if (isPro()) return '';
   if (ADS.provider === 'house') {
-    return `<button class="ad-slot" data-act="open-pro" data-ad="${placement}">${appIcon(40)}<span><b>OMEGA Pro</b><small>Unlimited AI scans, full history, no ads</small></span><span class="ad-tag">Ad</span></button>`;
+    return `<button class="ad-slot" data-act="open-pro" data-ad="${placement}">${appIcon(40)}<span><b>OMEGA Pro</b><small>More AI scans, every sport, no ads</small></span><span class="ad-tag">Ad</span></button>`;
   }
   return `<div class="ad-slot" data-ad="${placement}">${ic('info', 18)}</div>`;
 }

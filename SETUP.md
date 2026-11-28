@@ -24,7 +24,7 @@ Free Supabase projects pause after about a week with no activity. Using the app 
 2. **Billing**: add a small prepaid credit (for example $5) and set a monthly spend limit.
 3. **API keys**: create a key and paste it into the Supabase secret from step 2.5.
 
-Photo scans cost about 1–2¢ each with the default model (Claude Opus 5.5). This is billed separately from a Claude subscription.
+Pro scans use Claude Opus 5.5 (about 1–2¢ each) and Free scans use Claude Haiku 5.5 (about 0.04¢ each). This is billed separately from a Claude subscription.
 
 ## 4. Make yourself Pro
 In Supabase **SQL Editor**, run (pick your own code):
@@ -48,7 +48,7 @@ To make anyone Pro or Free by hand: **Table Editor › profiles**, change `plan`
 Open the link in **Safari** › **•••** › **Share** › **Add to Home Screen** › leave **Open as Web App** on › **Add**.
 
 ## Changing the free plan later
-- Daily AI scans: Supabase **Edge Functions › Secrets** › `FREE_DAILY_SCANS` (default 3) and `PRO_DAILY_SCANS` (default 100). Also update `src/services/plan.js` so the app shows the same number.
+- Daily AI scans: Supabase **Edge Functions › Secrets** › `FREE_DAILY_SCANS` (default 3) and `PRO_DAILY_SCANS` (default 30). Also update `src/services/plan.js` so the app shows the same number.
 - History, workout and sport limits (Free = Food + 2 sports), and whether Free may swap a sport later (`FREE_CAN_SWAP`): `src/services/plan.js`.
 - Ads: every ad spot goes through `src/services/ads.js`. Today it shows OMEGA's own "Go Pro" card. Swap in a real ad network there when OMEGA moves to the App Store.
-- AI model: Supabase secret `AI_MODEL` (default `claude-opus-5-5`). A cheaper model such as `claude-haiku-5-5` cuts the cost a lot; test it on real meals first.
+- AI models: Supabase secrets `AI_MODEL` for Pro scans (default `claude-opus-5-5`) and `FREE_AI_MODEL` for Free scans (default `claude-haiku-5-5`, about 40 times cheaper). Compare them on real meals and labels; if Haiku's estimates are too rough, set `FREE_AI_MODEL` to `claude-opus-5-5`.
