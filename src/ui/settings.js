@@ -4,19 +4,21 @@ import { allRecords, putRecord, dirtyRecords, wipeLocal } from '../data/db.js';
 import { syncNow } from '../data/sync.js';
 import { R, SH, ACT, CHG, cur, show, openSheet, closeSheet, sheetEl, setLook, okToast, toast, el, closeMenus } from './nav.js';
 import { ic } from '../lib/icons.js';
-import { fmt, esc, num, todayKey } from '../lib/util.js';
-import { isPro, limits } from '../services/plan.js';
+import { fmt, esc, num, todayKey, MONTHS } from '../lib/util.js';
+import { isPro, limits, THEMES, PRO_THEMES, effectiveLook } from '../services/plan.js';
+import { buildCSV, buildPDF, saveFile } from '../services/exporter.js';
 import { app } from '../services/app.js';
 import { goalMenu } from './food.js';
 import { tracked, sportOf, goalOf, setGoal, sportByGoalKey } from '../data/sports.js';
 import { sportRows, sportsNote } from './train.js';
+import { openPro } from './pro.js';
 
 const field = (k, val, unit, ph = '') => `<span class="sg-field"><input class="sg-input" data-change="set-num" data-k="${k}" inputmode="numeric" autocomplete="off" value="${val ?? ''}" placeholder="${ph}" aria-label="${k}"><span class="sg-unit">${unit}</span></span>`;
 const diff = (a, b) => { const d = a - b; return d === 0 ? 'Same as maintenance' : `${fmt(Math.abs(d))} ${d < 0 ? 'below' : 'above'} maintenance`; };
 const kRule = g => g.mode === 'cut' ? `At or under ${fmt(targetOf(g))}` : g.mode === 'bulk' ? `At or over ${fmt(targetOf(g))}` : `Within ± ${g.kWin} kcal`;
 
 R.settings = () => {
-  const g = S.settings, day = g.look === 'day', demo = app.B && app.B.mode === 'demo';
+  const g = S.settings, demo = app.B && app.B.mode === 'demo';
   const step = id => { const sp = sportOf(id), k = sp.goal; return `<div class="sg-row"><span class="sg-name"><i class="dot ${sp.dot} on"></i><span>${esc(sp.name)}</span></span><span class="stepper"><button data-act="step" data-k="${esc(k)}" data-d="-1" aria-label="Fewer">${ic('minus', 14, 2.6)}</button><b data-k="g-${esc(k)}">${goalOf(id)}</b>× a week<button data-act="step" data-k="${esc(k)}" data-d="1" aria-label="More">${ic('plus', 14, 2.6)}</button></span></div>`; };
   const TYPES = [['run', 'runTypes', 'Run types', 'Add a run type'], ['swim', 'swimTypes', 'Swim types', 'Add a swim type'], ['bike', 'bikeTypes', 'Ride types', 'Add a ride type']];
   const ids = tracked();
@@ -28,7 +30,8 @@ R.settings = () => {
 
     <div class="sgroup"><p class="sg-title">Sports</p><div class="sg sp-list">${sportRows()}</div><p class="sg-note">${sportsNote()}</p></div>
 
-    <div class="sgroup"><p class="sg-title">Appearance</p><div class="sg"><div class="sg-row"><span><span class="sg-ic" data-k="look-ic">${ic(day ? 'sun' : 'moon', 16, 2.2)}</span>Day theme</span><button class="switch" role="switch" aria-checked="${day}" aria-label="Day theme" data-act="look"></button></div></div></div>
+    <div class="sgroup"><p class="sg-title">Theme</p><div class="sg"><div class="themes" role="radiogroup" aria-label="Theme">${THEMES.map(([k, l]) => { const on = effectiveLook() === k, lock = PRO_THEMES.includes(k) && !isPro(); return `<button class="theme t-${k}${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="theme" data-look="${k}"><i></i><span>${l}</span>${lock ? `<span class="pro-tag">${ic('crown', 10, 2.4)}PRO</span>` : ''}</button>`; }).join('')}</div></div>
+    <p class="sg-note">Black, Midnight and Gold are Pro themes. Food, training and goal colors look the same in every theme.</p></div>
 
     <div class="sgroup" data-domain="food"><p class="sg-title">Daily goals</p><div class="sg">
       <div class="sg-row"><span>Goal right now</span><button class="goal-val" data-act="set-goal-menu" aria-haspopup="menu" aria-expanded="${!!S.ui.setMenu}">${ic(MODE[g.mode].ic, 14, 2.6)}${MODE[g.mode].name}${ic('down', 14, 2.4)}</button></div>
@@ -57,6 +60,8 @@ R.settings = () => {
 
     <div class="sgroup"><p class="sg-title">Your data</p><div class="sg">
       <button class="sg-row sg-btn" data-act="export"><span>${ic('download', 17, 2)}Export a backup</span>${ic('right', 16, 2.2)}</button>
+      <button class="sg-row sg-btn" data-act="export-csv"><span>${ic('list', 17, 2)}Export a spreadsheet</span><span class="sg-end">${isPro() ? '' : `<span class="pro-tag">${ic('crown', 10, 2.4)}PRO</span>`}${ic('right', 16, 2.2)}</span></button>
+      <button class="sg-row sg-btn" data-act="export-pdf"><span>${ic('cal', 17, 2)}Monthly report (PDF)</span><span class="sg-end">${isPro() ? '' : `<span class="pro-tag">${ic('crown', 10, 2.4)}PRO</span>`}${ic('right', 16, 2.2)}</span></button>
       <label class="sg-row sg-btn" for="import-file"><span>${ic('upload', 17, 2)}Restore from a backup</span>${ic('right', 16, 2.2)}</label>
       <input type="file" id="import-file" accept="application/json,.json" data-change="import" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
     </div><p class="sg-note">${demo ? 'Demo mode: everything is saved on this phone only.' : 'Saved to your account, so it’s safe if you lose your phone.'}</p></div>
@@ -88,12 +93,12 @@ ACT['set-goal-menu'] = b => {
   if (S.ui.setMenu) grp.insertAdjacentHTML('beforeend', goalMenu(' right'));
   b.setAttribute('aria-expanded', S.ui.setMenu);
 };
-ACT.look = async b => {
-  const look = S.settings.look === 'day' ? 'night' : 'day', root = el();
-  root.classList.add('theming'); setLook(look); b.setAttribute('aria-checked', look === 'day');
-  const li = cur().querySelector('[data-k="look-ic"]'); if (li) li.innerHTML = ic(look === 'day' ? 'sun' : 'moon', 16, 2.2);
+ACT.theme = async b => {
+  const look = b.dataset.look;
+  if (PRO_THEMES.includes(look) && !isPro()) { openPro('theme'); return; }
+  const root = el(); root.classList.add('theming'); setLook(look);
   setTimeout(() => root.classList.remove('theming'), 650);
-  await saveSettings({ look });
+  await saveSettings({ look }); rerender();
 };
 ACT.step = async b => {
   const k = b.dataset.k, id = sportByGoalKey(k); if (!id) return;
@@ -117,13 +122,32 @@ ACT['rt-del'] = async b => {
 function rerender() { const p = cur(), y = p.scrollTop; p.innerHTML = R.settings(); p.scrollTop = y; }
 
 // ----- backup -----
+// ----- Pro exports -----
+ACT['export-csv'] = async () => {
+  if (!limits().exports) { openPro('export'); return; }
+  const file = new File([buildCSV()], `omega-export-${todayKey()}.csv`, { type: 'text/csv' });
+  if (await saveFile(file, 'OMEGA Lifestyle spreadsheet') !== 'cancelled') okToast('Spreadsheet ready');
+};
+ACT['export-pdf'] = () => { if (!limits().exports) { openPro('export'); return; } openSheet('report', 'neutral'); };
+SH.report = () => {
+  const t = new Date(), months = Array.from({ length: 6 }, (_, i) => new Date(t.getFullYear(), t.getMonth() - i, 1));
+  return `<div class="grabber"></div><div class="sh-head"><h2>Monthly report</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  <p class="confirm-text">A PDF with your food targets hit, averages, training totals and a day-by-day table. Pick a month.</p>
+  <div class="sg rep-list">${months.map(d => `<button class="sg-row sg-btn" data-act="report-month" data-y="${d.getFullYear()}" data-m="${d.getMonth()}"><span>${MONTHS[d.getMonth()]} ${d.getFullYear()}</span>${ic('download', 16, 2.2)}</button>`).join('')}</div>`;
+};
+ACT['report-month'] = async b => {
+  const y = Number(b.dataset.y), m = Number(b.dataset.m);
+  b.disabled = true; b.querySelector('.ic:last-child')?.replaceWith(Object.assign(document.createElement('span'), { className: 'spin' }));
+  try {
+    const blob = await buildPDF(y, m), file = new File([blob], `omega-report-${y}-${String(m + 1).padStart(2, '0')}.pdf`, { type: 'application/pdf' });
+    closeSheet(); if (await saveFile(file, `OMEGA Lifestyle ${MONTHS[m]} ${y}`) !== 'cancelled') okToast('Report ready');
+  } catch (e) { console.warn('pdf', e); closeSheet(); toast(`${ic('info', 16, 2.2)}Couldn’t make the report. Try again.`); }
+};
 ACT.export = async () => {
   const recs = (await allRecords()).filter(r => !r.deleted).map(r => ({ id: r.id, kind: r.kind, data: r.data }));
   const json = JSON.stringify({ app: 'omega', version: 1, exported: new Date().toISOString(), records: recs });
-  const name = `omega-backup-${todayKey()}.json`, file = new File([json], name, { type: 'application/json' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'OMEGA Lifestyle backup' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  okToast('Backup saved');
+  const file = new File([json], `omega-backup-${todayKey()}.json`, { type: 'application/json' });
+  if (await saveFile(file, 'OMEGA Lifestyle backup') === 'saved') okToast('Backup saved');
 };
 CHG.import = async input => {
   const file = input.files && input.files[0]; input.value = ''; if (!file) return;
@@ -133,10 +157,10 @@ CHG.import = async input => {
     if (!['omega', 'ambi'].includes(data.app) || !Array.isArray(data.records)) throw new Error('not an OMEGA backup');
     let n = 0;
     for (const r of data.records) {
-      if (!r || !r.id || !['entry', 'workout', 'session', 'run', 'swim', 'bike', 'activity', 'settings'].includes(r.kind)) continue;
+      if (!r || !r.id || !['entry', 'workout', 'session', 'run', 'swim', 'bike', 'activity', 'meal', 'settings'].includes(r.kind)) continue;
       await putRecord(r.kind, r.kind === 'settings' ? S.settingsId : r.id, r.data); n++;
     }
-    loadFromRecords(await allRecords(), S.settingsId); setLook(S.settings.look); rerender(); syncNow();
+    loadFromRecords(await allRecords(), S.settingsId); setLook(effectiveLook()); rerender(); syncNow();
     okToast(`Restored ${n} items`);
   } catch { toast(`${ic('info', 16, 2.2)}That file isn’t an OMEGA Lifestyle backup`); }
 };

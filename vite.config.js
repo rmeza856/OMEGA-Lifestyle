@@ -28,6 +28,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        // jsPDF's optional helpers (HTML rendering, SVG) aren't used by the monthly report; don't download them up front.
+        globIgnores: ['**/html2canvas*', '**/purify*', '**/index.es-*'],
         navigateFallback: null,
         runtimeCaching: [
           { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } },

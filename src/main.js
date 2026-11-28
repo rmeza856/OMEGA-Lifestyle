@@ -4,13 +4,14 @@ import { allRecords, kvGet, kvSet, wipeLocal } from './data/db.js';
 import { syncNow, setSyncListener } from './data/sync.js';
 import { createBackend } from './services/backend.js';
 import { app } from './services/app.js';
-import { LIMITS } from './services/plan.js';
+import { LIMITS, effectiveLook } from './services/plan.js';
 import { mount, show, refresh, setLook, closeSheet, sheetKind, ACT, TABS, TAB_OF, cur } from './ui/nav.js';
 import './ui/food.js';
 import './ui/gym.js';
 import './ui/runs.js';
 import './ui/train.js';
 import './ui/cardio.js';
+import './ui/meals.js';
 import './ui/cal.js';
 import './ui/settings.js';
 import './ui/pro.js';
@@ -43,8 +44,8 @@ async function refreshPlan() {
     const p = await app.B.profile();
     if (p) { S.plan = p.plan; S.planSource = p.source; kvSet('plan', { plan: p.plan, source: p.source }); }
     const u = await app.B.usage();
-    if (u && u.limit != null) { S.usage = { used: u.used, limit: u.limit }; if (u.plan) S.plan = u.plan; }
-    else S.usage = { used: S.usage.used || 0, limit: LIMITS[S.plan].scansPerDay };
+    if (u && u.limit != null) { S.usage = { used: u.used, limit: u.limit, menuLast: u.menu_last || null }; if (u.plan) S.plan = u.plan; }
+    else S.usage = { ...S.usage, used: S.usage.used || 0, limit: LIMITS[S.plan].scansPerDay };
   } catch (e) { console.warn('plan', e); }
 }
 
@@ -53,7 +54,7 @@ async function onSession(session) {
   if (!session) {
     currentUser = null; S.session = null; S.active = null;
     S.ui.authMode = 'login'; S.ui.tabScreen = { food: 'food', train: null, cal: 'cal', settings: 'settings' }; S.ui.pick = null; S.ui.cd = {};
-    setLook(S.settings.look); show('login', 'fade'); return;
+    setLook(effectiveLook()); show('login', 'fade'); return;
   }
   S.session = session;
   if (currentUser === session.user.id) return;
@@ -68,16 +69,16 @@ async function onSession(session) {
   loadFromRecords(await allRecords(), S.settingsId);
   S.active = await kvGet('active', null);
   if (app.B.mode === 'live') await Promise.race([syncNow(), new Promise(r => setTimeout(r, 4000))]);
-  setLook(S.settings.look); restoreSport();
+  setLook(effectiveLook()); restoreSport();
   // New accounts pick their sports first, then set food goals.
   show(S.settings.onboarded ? 'food' : 'pickSports', 'enter');
-  refreshPlan().then(() => { if (S.ui.screen === 'food') refreshScanNote(); });
+  refreshPlan().then(() => { setLook(effectiveLook()); if (S.ui.screen === 'food') refreshScanNote(); });
 }
 
 setSyncListener(() => {
-  setLook(S.settings.look);
+  setLook(effectiveLook());
   const p = cur(), typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-  if (p && !sheetKind && !typing && !['login', 'pickSports', 'onboard', 'boot', 'gymActive', 'gymEdit'].includes(p.dataset.screen)) refresh();
+  if (p && !sheetKind && !typing && !['login', 'pickSports', 'onboard', 'boot', 'gymActive', 'gymEdit', 'mealEdit'].includes(p.dataset.screen)) refresh();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !S.session) return;

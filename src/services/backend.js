@@ -33,7 +33,7 @@ function demo() {
     async signOut() { ls.set('omega.demo.session', null); listener(null); },
     async profile() { return { plan: plan(), source: plan() === 'pro' ? 'code' : null }; },
     async redeem(code) { await wait(500); if (!DEMO_CODES.includes(String(code).trim().toUpperCase())) return 'invalid'; ls.set('omega.demo.plan', 'pro'); return 'ok'; },
-    async usage() { return { plan: plan(), used: usage(), limit: limit() }; },
+    async usage() { return { plan: plan(), used: usage(), limit: limit(), menu_last: ls.get('omega.demo.menu', null) }; },
     async aiPhoto({ note }) {
       if (usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
       await wait(1600); spend();
@@ -51,9 +51,40 @@ function demo() {
       const [kcal, p, c] = hit ? hit.slice(1) : [400, 25, 40];
       return { result: { name: text.trim().slice(0, 60) || 'Meal', description: 'Sample estimate', calories: kcal, protein_g: p, carbs_g: c }, used: usage(), limit: limit(), plan: plan(), demo: true };
     },
+    // Recipe import (Pro): reads a recipe photo or pasted text, lists the ingredients with nutrition for the whole pot.
+    async aiRecipe() {
+      if (plan() !== 'pro') return { error: 'pro_only' };
+      if (usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
+      await wait(1400); spend();
+      const result = { kind: 'recipe', name: 'Turkey chili', servings: 6, ingredients: [
+        { name: 'Lean ground turkey, 2 lb', calories: 1240, protein_g: 176, carbs_g: 0 },
+        { name: 'Kidney beans, 2 cans', calories: 640, protein_g: 44, carbs_g: 114 },
+        { name: 'Crushed tomatoes, 1 can', calories: 160, protein_g: 8, carbs_g: 34 },
+        { name: 'Onion and peppers', calories: 120, protein_g: 4, carbs_g: 28 },
+        { name: 'Olive oil, 2 tbsp', calories: 240, protein_g: 0, carbs_g: 0 },
+        { name: 'Spices', calories: 60, protein_g: 2, carbs_g: 10 }] };
+      return { result, used: usage(), limit: limit(), plan: plan(), demo: true };
+    },
+    // "What should I order?": ranks menu dishes against what's left today. Free gets one try a week that
+    // doesn't use a daily scan; on Pro each use counts as a scan.
+    async aiMenu({ left }) {
+      const pro = plan() === 'pro', last = Date.parse(ls.get('omega.demo.menu', '') || '') || 0;
+      if (!pro && Date.now() - last < 7 * 86400000) return { error: 'menu_week', menu_last: new Date(last).toISOString() };
+      if (pro && usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
+      await wait(1600);
+      if (pro) spend(); else ls.set('omega.demo.menu', new Date().toISOString());
+      const room = Math.round(Number(left && left.kcal) || 0);
+      const fit = k => room <= 0 ? 'over what you have left today' : k <= room - 100 ? 'fits, with room to spare' : k <= room ? 'fits' : `about ${Math.round((k - room) / 10) * 10} over`;
+      const picks = [
+        { name: 'Grilled chicken salad, dressing on the side', calories: 480, protein_g: 42, carbs_g: 22 },
+        { name: 'Turkey burger in a lettuce wrap', calories: 520, protein_g: 40, carbs_g: 14 },
+        { name: 'Salmon bowl with half rice', calories: 590, protein_g: 38, carbs_g: 48 }].map(x => ({ ...x, why: `High protein, ${fit(x.calories)}` }));
+      const avoid = { name: 'Fettuccine Alfredo', calories: 1300, protein_g: 34, carbs_g: 120, why: `Very rich, ${fit(1300)}` };
+      return { result: { kind: 'menu', picks, avoid }, used: usage(), limit: limit(), plan: plan(), menu_last: ls.get('omega.demo.menu', null), demo: true };
+    },
     async push() { return { ok: true }; },
     async pull() { return { rows: [] }; },
-    async deleteAccount() { ['omega.demo.session', 'omega.demo.plan', 'omega.demo.usage'].forEach(k => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); listener(null); return { ok: true }; }
+    async deleteAccount() { ['omega.demo.session', 'omega.demo.plan', 'omega.demo.usage', 'omega.demo.menu'].forEach(k => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); listener(null); return { ok: true }; }
   };
 }
 
@@ -96,6 +127,8 @@ function live(cfg) {
     usage: () => call({ action: 'usage' }),
     aiPhoto: ({ image, mediaType, note }) => call({ action: 'photo', image, media_type: mediaType, note: note || '' }),
     aiText: ({ text }) => call({ action: 'text', text }),
+    aiRecipe: ({ image, mediaType, text }) => call({ action: 'recipe', image, media_type: mediaType, text: text || '' }),
+    aiMenu: ({ images, left }) => call({ action: 'menu', images, left }),
     async push(rows) {
       const { error } = await sb.from('records').upsert(rows, { onConflict: 'id' });
       return error ? { error } : { ok: true };

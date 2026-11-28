@@ -1,5 +1,6 @@
 // End-to-end check in demo mode on an iPhone-sized screen. Run: npm run build && npx vite preview --port 4173 & node tests/smoke.mjs
 import { createRequire } from 'module';
+import fs from 'fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const URL = process.env.OMEGA_URL || process.env.AMBI_URL || 'http://localhost:4173/';
 const SHOTS = process.env.SHOTS || '';
@@ -99,6 +100,58 @@ await p.fill('#e-kcal', '250'); await sheetTap('[data-act="entry-save"]'); await
 await tap('.entry'); await wait(600); await sheetTap('[data-act="entry-delete"]'); await wait(700);
 ok('edit and delete work', (await p.$$('#app .page.current .entry')).length === 4);
 await shot('07-food-today');
+
+// --- saved meals: save from the log, build two more, then Free's limit of 3 ---
+await tap('[data-act="sel-start"]'); await wait(300);
+for (const id of (await p.$$eval('#app .page.current [data-act="sel-toggle"]', els => els.slice(0, 2).map(e => e.dataset.id)))) { await tap(`[data-act="sel-toggle"][data-id="${id}"]`); await wait(150); }
+ok('select mode picks foods', (await text('#app .page.current .sel-bar .btn-accent')).includes('Save 2'));
+await shot('07b-select');
+await tap('[data-act="sel-save"]'); await wait(600);
+await p.fill('#sm-name', 'Lunch combo'); await sheetTap('[data-act="save-meal-now"]'); await wait(900);
+for (const name of ['Protein oats', 'Snack plate']) {
+  await tap('[data-act="manual"]'); await wait(600);
+  await sheetTap('[data-act="meal-new"]'); await wait(700);
+  await p.fill('#md-name', name);
+  await tap('[data-act="md-type"]'); await wait(500);
+  await p.fill('#mt-name', 'Rolled oats, 1/2 cup'); await p.fill('#mt-kcal', '150'); await p.fill('#mt-p', '5'); await p.fill('#mt-c', '27'); await sheetTap('[data-act="mt-add"]'); await wait(500);
+  await tap('[data-act="md-recent"]'); await wait(500); await sheetTap('[data-act="md-pick"][data-i="0"]'); await wait(500);
+  if (name === 'Protein oats') await shot('07c-meal-builder');
+  await tap('[data-act="meal-save"]'); await wait(900);
+}
+await tap('[data-act="manual"]'); await wait(600);
+ok('three meals in My meals', (await p.$$('#app .sheet .mcard[data-act="meal-open"]')).length === 3 && (await text('#app .sheet [data-k="meal-count"]')).includes('3 of 3'));
+await shot('07d-my-meals');
+await sheetTap('[data-act="meal-new"]'); await wait(700);
+ok('4th meal on Free opens Pro', (await text('#app .sheet .pro-head p')).includes('3 saved meals'));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
+await tap('[data-act="manual"]'); await wait(600);
+await sheetTap('[data-act="recipe-open"]'); await wait(700);
+ok('recipe import is Pro', (await text('#app .sheet .pro-head p')).includes('Recipe import is part of Pro'));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
+await tap('[data-act="manual"]'); await wait(600);
+await sheetTap('.mcard[data-act="meal-open"]:nth-child(2)'); await wait(700);
+await sheetTap('[data-act="meal-portion"][data-v="0.5"]'); await wait(200);
+const half = (await text('#app .sheet [data-act="meal-log"]')).match(/· ([\d,]+) kcal/)[1];
+await shot('07e-log-meal');
+await sheetTap('[data-act="meal-log"]'); await wait(1300);
+ok('saved meal logs as one line', (await text('#app .page.current .entry-main b')) === 'Protein oats' && (await text('#app .page.current .entry-nums b')) === half);
+await tap('.entry'); await wait(600);
+ok('logged meal shows what is inside', (await p.$$('#app .sheet .ml-list li')).length === 2 && (await text('#app .sheet .list-head')).includes('½ portion'));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
+
+// --- "What should I order?": Free gets one try a week ---
+await tap('[data-act="menu-open"]'); await wait(600);
+ok('menu helper shows what is left today', (await text('#app .sheet .mn-left')).includes('kcal'));
+await p.setInputFiles('#mn-file', 'tests/meal.jpg'); await wait(700);
+await sheetTap('[data-act="menu-run"]'); await wait(2400);
+ok('menu helper ranks 3 picks and 1 to avoid', (await p.$$('#app .sheet .mn-pick')).length === 3 && !!(await p.$('#app .sheet .mn-avoid')));
+await shot('07f-menu');
+await sheetTap('[data-act="menu-log"][data-i="0"]'); await wait(1300);
+ok('menu pick logged', (await text('#app .page.current .entry-main b')).includes('Grilled chicken salad'));
+ok('free menu try used', !!(await p.$('#app .page.current .menu-btn .pro-tag')));
+await tap('[data-act="menu-open"]'); await wait(600);
+ok('second try this week opens Pro', (await text('#app .sheet .pro-head p')).includes('free'));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
 
 // --- goal menu ---
 await tap('[data-act="goal-menu"]'); await wait(400);
@@ -236,11 +289,17 @@ ok('run data kept while hidden', await p.evaluate(async () => { const open = ind
 
 // --- settings: theme, goals, redeem ---
 await p.click('#app .tab[data-tab="settings"]'); await wait(700);
-await tap('[data-act="look"]'); await wait(800);
+await tap('[data-act="theme"][data-look="day"]'); await wait(800);
 ok('day theme on', (await p.getAttribute('#app', 'data-look')) === 'day');
 await p.fill('#app .page.current [data-k="cut"]', '2100'); await p.press('#app .page.current [data-k="cut"]', 'Tab'); await wait(400);
 ok('custom cut target saved', (await text('#app [data-k="target"]')) === '2,100');
 await shot('15-settings-day');
+await tap('[data-act="theme"][data-look="black"]'); await wait(700);
+ok('Pro themes locked on Free', (await text('#app .sheet .pro-head p')).includes('themes are part of Pro') && (await p.getAttribute('#app', 'data-look')) === 'day');
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
+await tap('[data-act="export-csv"]'); await wait(700);
+ok('exports locked on Free', (await text('#app .sheet .pro-head p')).includes('Spreadsheet export'));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
 await p.click('#app .tab[data-tab="train"]'); await wait(700);
 await shot('16b-swim-day');
 await p.click('#app .tab[data-tab="settings"]'); await wait(700);
@@ -250,7 +309,7 @@ ok('code unlocks Pro', (await text('#app .page.current .plan-badge')).includes('
 ok('Pro shows 30 AI scans a day', (await text('#app .page.current .sg-note')).includes('30 AI scans a day'));
 
 // --- Pro: any number of sports, plus custom sports ---
-await tap('[data-act="look"]'); await wait(800);
+await tap('[data-act="theme"][data-look="night"]'); await wait(800);
 await tap('[data-act="sport-on"][data-sp="run"]'); await wait(400);
 await tap('[data-act="sport-on"][data-sp="bike"]'); await wait(400);
 ok('Pro tracks a 3rd and 4th sport', (await p.$$('#app .page.current .sp-row:not(.off) [data-act="sport-off"]')).length === 4);
@@ -285,8 +344,37 @@ await shot('21-day-pro');
 await p.reload(); await p.evaluate(() => document.fonts.ready); await wait(1500);
 await p.click('#app .tab[data-tab="train"]'); await wait(700);
 ok('Train remembers the last sport after a reload', (await p.getAttribute('#app .page.current', 'data-screen')) === 'custom');
+
+// --- Pro: recipe import, unlimited meals, exports, themes ---
+await p.click('#app .tab[data-tab="food"]'); await wait(700);
+await tap('[data-act="manual"]'); await wait(600);
+await sheetTap('[data-act="recipe-open"]'); await wait(700);
+await p.fill('#rc-text', 'Turkey chili: 2 lb ground turkey, 2 cans kidney beans, 1 can tomatoes, onion, peppers, olive oil. Serves 6.');
+await sheetTap('[data-act="recipe-read"]'); await wait(2000);
+ok('recipe read into ingredients', (await p.$$('#app .sheet .ml-list li')).length === 6 && (await text('#app .sheet .ml-total')).includes('410'));
+await shot('17c-recipe');
+await sheetTap('[data-act="recipe-save"]'); await wait(900);
+await tap('[data-act="manual"]'); await wait(600);
+ok('Pro saves more than 3 meals', (await p.$$('#app .sheet .mcard[data-act="meal-open"]')).length === 4 && !(await p.$('#app .sheet [data-k="meal-count"]')));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
 await p.click('#app .tab[data-tab="settings"]'); await wait(700);
-await tap('[data-act="look"]'); await wait(800);
+const [csv] = await Promise.all([p.waitForEvent('download'), tap('[data-act="export-csv"]')]);
+const csvText = fs.readFileSync(await csv.path(), 'utf8');
+ok('spreadsheet export has food and training', csvText.startsWith('Date,Time,Category') && /,Food,/.test(csvText) && /,Swim,/.test(csvText) && /,Gym,/.test(csvText));
+await tap('[data-act="export-pdf"]'); await wait(600);
+const [pdf] = await Promise.all([p.waitForEvent('download'), sheetTap('[data-act="report-month"]')]);
+ok('monthly PDF report', fs.readFileSync(await pdf.path()).subarray(0, 5).toString() === '%PDF-');
+if (SHOTS) fs.copyFileSync(await pdf.path(), `${SHOTS}/report.pdf`);
+await wait(500);
+await tap('[data-act="theme"][data-look="midnight"]'); await wait(800);
+ok('Pro theme applies', (await p.getAttribute('#app', 'data-look')) === 'midnight');
+await shot('23-theme-midnight');
+await tap('[data-act="theme"][data-look="gold"]'); await wait(800);
+await p.click('#app .tab[data-tab="cal"]'); await wait(700);
+await shot('24-theme-gold-calendar');
+await p.click('#app .tab[data-tab="settings"]'); await wait(700);
+await p.click('#app .tab[data-tab="settings"]'); await wait(700);
+await tap('[data-act="theme"][data-look="day"]'); await wait(800);
 await p.click('#app .tab[data-tab="food"]'); await wait(700);
 await tap('[data-act="food-view"][data-v="log"]'); await wait(700);
 ok('no scan limit note on Pro', !(await p.$('#app .page.current .scan-left')));

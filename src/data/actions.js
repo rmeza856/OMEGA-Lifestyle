@@ -2,7 +2,7 @@ import { S } from './model.js';
 import { putRecord, deleteRecord } from './db.js';
 import { scheduleSync } from './sync.js';
 
-const LIST = { entry: 'entries', workout: 'workouts', session: 'sessions', run: 'runs', swim: 'swims', bike: 'rides', activity: 'acts' };
+const LIST = { entry: 'entries', workout: 'workouts', session: 'sessions', run: 'runs', swim: 'swims', bike: 'rides', activity: 'acts', meal: 'meals' };
 const SORT = {
   entries: (a, b) => a.ts - b.ts,
   workouts: (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created ?? 0) - (b.created ?? 0),
@@ -10,6 +10,7 @@ const SORT = {
   runs: (a, b) => b.date.localeCompare(a.date) || (b.ts ?? 0) - (a.ts ?? 0)
 };
 SORT.swims = SORT.rides = SORT.acts = SORT.runs;
+SORT.meals = (a, b) => (a.created ?? 0) - (b.created ?? 0);
 
 export async function upsert(kind, obj) {
   const { id, ...data } = obj;

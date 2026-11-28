@@ -1,4 +1,5 @@
-// OMEGA Lifestyle server function: AI food estimates (photo, nutrition label, typed description), daily scan limits,
+// OMEGA Lifestyle server function: AI food estimates (photo, nutrition label, typed description), recipe import
+// (Pro), "What should I order?" menu picks (Pro, plus one free try a week on Free), daily scan limits,
 // and account deletion. Deploy as an Edge Function named "omega". Needs the ANTHROPIC_API_KEY secret.
 // Optional secrets: AI_MODEL for Pro scans (default claude-opus-5-5), FREE_AI_MODEL for Free scans
 // (default claude-haiku-5-5, about 40 times cheaper), AI_EFFORT (default medium),
@@ -38,6 +39,25 @@ const PHOTO_SCHEMA = {
     carbs_g: { type: "number" },
   },
 };
+const NUTRI = { name: { type: "string" }, calories: { type: "number" }, protein_g: { type: "number" }, carbs_g: { type: "number" } };
+const RECIPE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["kind", "name", "servings", "ingredients"],
+  properties: {
+    kind: { type: "string", enum: ["recipe", "not_recipe"] },
+    name: { type: "string" },
+    servings: { type: "number" },
+    ingredients: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "calories", "protein_g", "carbs_g"], properties: NUTRI } },
+  },
+};
+const DISH = { type: "object", additionalProperties: false, required: ["name", "why", "calories", "protein_g", "carbs_g"], properties: { ...NUTRI, why: { type: "string" } } };
+const MENU_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["kind", "picks", "avoid"],
+  properties: { kind: { type: "string", enum: ["menu", "not_menu"] }, picks: { type: "array", items: DISH }, avoid: DISH },
+};
 const TEXT_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -60,6 +80,27 @@ const PHOTO_SYSTEM = `You estimate nutrition for a personal food log. The user s
 Round calories to the nearest 10 and grams to whole numbers. If the user adds a note, trust it over what you see in the photo.`;
 
 const TEXT_SYSTEM = `You estimate nutrition for a personal food log from a short description of what someone ate. Assume typical restaurant or home portions unless amounts are given, and trust any amounts the user gives. name: a cleaned-up short name of at most five words. description: one sentence with the amounts you assumed. Round calories to the nearest 10 and grams to whole numbers.`;
+
+const RECIPE_SYSTEM = `You turn a recipe into nutrition for a personal food log. The user sends a photo of a recipe (a card, a cookbook page or a screenshot) or pastes its text.
+
+List each ingredient with its amount in the name, for example "Lean ground turkey, 2 lb", and the calories, protein in grams and carbohydrate in grams for that whole amount. Leave out water, salt and other ingredients with no calories. servings: how many servings the recipe says it makes; if it doesn't say, estimate from the amounts (at least 1). name: the recipe's title, or a short plain name of at most five words. Round calories to the nearest 10 and grams to whole numbers.
+
+If it isn't a recipe, use kind "not_recipe", an empty name and an empty ingredients list.`;
+
+const MENU_SYSTEM = `You help someone choose what to order at a restaurant while sticking to their nutrition goal. They send one or more photos of a menu and what they have left to eat today.
+
+Pick the 3 dishes from the menu that fit best, best first, and 1 dish to go easy on. How to judge fit:
+- Cutting: stay at or under the calories left; favor high protein and fewer calories.
+- Bulking: reach the calories left, with plenty of protein.
+- Maintaining: land close to the calories left.
+- If protein is still needed today, favor protein.
+You may suggest one simple change that makes a dish fit better (dressing on the side, half the rice, no bun); put it in the dish name. For each dish, estimate calories, protein in grams and carbohydrate in grams for a typical restaurant portion, and write why: one short sentence on how it fits what's left, for example "High protein, fits with about 140 kcal to spare". Use only dishes shown on the menu. Round calories to the nearest 10.
+
+If the photos don't show a menu, use kind "not_menu", an empty picks list, and an avoid dish with empty strings and zeros.`;
+
+const MODE_NAME: Record<string, string> = { cut: "Cutting", bulk: "Bulking", maint: "Maintaining" };
+const n = (v: unknown, lo: number, hi: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : null; };
+const MEDIA = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 function validTz(tz: unknown): string {
   if (typeof tz !== "string" || tz.length > 64) return "UTC";
@@ -118,9 +159,20 @@ Deno.serve(async (req) => {
     if (usedError) { console.error(usedError); return json({ error: "server" }, 500); }
     const used = Number(usedRaw ?? 0);
 
-    if (action === "usage") return json({ plan, used, limit });
-    if (action !== "photo" && action !== "text") return json({ error: "bad_request" }, 400);
-    if (used >= limit) return json({ error: "limit", plan, used, limit }, 429);
+    // Free gets one "What should I order?" try a week (rolling 7 days); it doesn't use a daily scan.
+    const lastFreeMenu = async () => {
+      const since = new Date(Date.now() - 7 * 86400000).toISOString();
+      const { data } = await admin.from("ai_usage").select("created_at").eq("user_id", user.id).eq("kind", "menu_free").gte("created_at", since).order("created_at", { ascending: false }).limit(1);
+      return (data && data[0] && data[0].created_at) || null;
+    };
+    if (action === "usage") return json({ plan, used, limit, menu_last: plan === "free" ? await lastFreeMenu() : null });
+    if (!["photo", "text", "recipe", "menu"].includes(action)) return json({ error: "bad_request" }, 400);
+    if (action === "recipe" && plan !== "pro") return json({ error: "pro_only" }, 403);
+    const freeMenu = action === "menu" && plan === "free";
+    if (freeMenu) {
+      const last = await lastFreeMenu();
+      if (last) return json({ error: "menu_week", menu_last: last }, 429);
+    } else if (used >= limit) return json({ error: "limit", plan, used, limit }, 429);
 
     let result;
     if (action === "photo") {
@@ -132,6 +184,31 @@ Deno.serve(async (req) => {
         { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
         { type: "text", text: note ? `Note from me: ${note}` : "What does this photo show, and what are the numbers?" },
       ], PHOTO_SCHEMA);
+    } else if (action === "recipe") {
+      const image = typeof body.image === "string" ? body.image : "";
+      const text = typeof body.text === "string" ? body.text.slice(0, 6000).trim() : "";
+      if (!image && !text) return json({ error: "bad_request" }, 400);
+      if (image.length > 7_000_000) return json({ error: "bad_request" }, 400);
+      const mediaType = MEDIA.includes(body.media_type) ? body.media_type : "image/jpeg";
+      result = await askClaude(model, RECIPE_SYSTEM, image
+        ? [{ type: "image", source: { type: "base64", media_type: mediaType, data: image } }, { type: "text", text: "Here is the recipe." }]
+        : [{ type: "text", text: `Here is the recipe:\n\n${text}` }], RECIPE_SCHEMA);
+    } else if (action === "menu") {
+      const images = Array.isArray(body.images) ? body.images.slice(0, 3) : [];
+      if (!images.length || images.some((i: { data?: unknown }) => typeof i?.data !== "string" || !i.data || (i.data as string).length > 7_000_000)) return json({ error: "bad_request" }, 400);
+      const left = body.left ?? {};
+      const kcal = n(left.kcal, -9000, 9000), protein = n(left.p, -500, 500), carbs = n(left.c, -1500, 1500), target = n(left.target, 0, 9000);
+      const mode = MODE_NAME[left.mode] ?? "Maintaining";
+      const facts = [
+        `Goal: ${mode}${target ? `, ${target} kcal a day` : ""}.`,
+        kcal == null ? "" : kcal >= 0 ? `Calories left today: ${kcal}.` : `Already ${-kcal} kcal over today's target.`,
+        protein != null && protein > 0 ? `Protein still needed today: ${protein} g.` : "",
+        carbs != null ? `Carbs left today: ${carbs} g.` : "",
+      ].filter(Boolean).join(" ");
+      result = await askClaude(model, MENU_SYSTEM, [
+        ...images.map((i: { data: string; media_type?: string }) => ({ type: "image" as const, source: { type: "base64" as const, media_type: (MEDIA.includes(i.media_type ?? "") ? i.media_type : "image/jpeg") as "image/jpeg", data: i.data } })),
+        { type: "text", text: facts },
+      ], MENU_SCHEMA);
     } else {
       const text = typeof body.text === "string" ? body.text.slice(0, 300).trim() : "";
       if (!text) return json({ error: "bad_request" }, 400);
@@ -140,9 +217,10 @@ Deno.serve(async (req) => {
     if ("error" in result) return json({ error: result.error, plan, used, limit }, result.error === "declined" ? 422 : 502);
 
     await admin.from("ai_usage").insert({
-      user_id: user.id, kind: action, model: result.model,
+      user_id: user.id, kind: freeMenu ? "menu_free" : action, model: result.model,
       input_tokens: result.usage?.input_tokens ?? null, output_tokens: result.usage?.output_tokens ?? null,
     });
+    if (freeMenu) return json({ result: result.data, plan, used, limit, menu_last: new Date().toISOString() });
     return json({ result: result.data, plan, used: used + 1, limit });
   } catch (e) {
     console.error(e);

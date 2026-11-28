@@ -1,9 +1,9 @@
 import { S } from '../data/model.js';
-import { SH, ACT, openSheet, closeSheet, sheetEl, refresh, okToast } from './nav.js';
+import { SH, ACT, openSheet, closeSheet, sheetEl, refresh, okToast, setLook } from './nav.js';
 import { ic } from '../lib/icons.js';
 import { appIcon } from '../lib/art.js';
 import { app } from '../services/app.js';
-import { isPro, LIMITS } from '../services/plan.js';
+import { isPro, LIMITS, effectiveLook, menuTryBack } from '../services/plan.js';
 import { kvSet } from '../data/db.js';
 
 const REASONS = {
@@ -14,6 +14,11 @@ const REASONS = {
   sports: 'Free tracks Food plus 2 sports. Pro tracks as many as you like, and you can change them any time.',
   custom: 'Custom sports are part of Pro. Add your own, like climbing or yoga, with a weekly goal and the way you log it.',
   swap: 'On Free your 2 sports are set. Pro lets you change sports any time.',
+  meals: 'Free holds 3 saved meals. Pro saves as many meals and recipes as you like.',
+  recipe: 'Recipe import is part of Pro. Snap or paste a recipe and get calories and protein for one serving.',
+  menu: () => { const d = menuTryBack(); return `You’ve used this week’s free “What should I order?” try.${d ? ` It comes back ${d.toLocaleDateString('en-US', { weekday: 'long' })}.` : ''} Pro can use it whenever you eat out.`; },
+  theme: 'Black, Midnight and Gold themes are part of Pro.',
+  export: 'Spreadsheet export and the monthly PDF report are part of Pro.',
   default: 'Everything in OMEGA Lifestyle, with more AI scans and no ads.'
 };
 export function openPro(reason = 'default') { S.ui.proReason = reason; openSheet('pro', 'neutral'); }
@@ -27,12 +32,14 @@ SH.pro = () => {
     <button class="btn btn-quiet wide" data-act="close-sheet">Done</button>`;
   const r = S.ui.proReason || 'default';
   return `<div class="grabber"></div><div class="sh-head"><h2>OMEGA Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-  <div class="pro-head">${appIcon(64)}<p>${REASONS[r] || REASONS.default}</p></div>
+  <div class="pro-head">${appIcon(64)}<p>${typeof REASONS[r] === 'function' ? REASONS[r]() : REASONS[r] || REASONS.default}</p></div>
   <ul class="pro-list">
     <li>${ic('check', 17, 3)}<span>${LIMITS.pro.scansPerDay} AI photo and label scans a day, read by our most accurate AI</span></li>
     <li>${ic('check', 17, 3)}<span>Your full food log and every calendar month</span></li>
     <li>${ic('check', 17, 3)}<span>As many saved workouts as you want</span></li>
     <li>${ic('check', 17, 3)}<span>Track any number of sports, plus your own custom ones</span></li>
+    <li>${ic('check', 17, 3)}<span>Unlimited saved meals, recipe import and menu picks</span></li>
+    <li>${ic('check', 17, 3)}<span>Extra themes, spreadsheet export and a monthly PDF report</span></li>
     <li>${ic('check', 17, 3)}<span>No ads</span></li>
   </ul>
   ${r === 'limit' ? `<button class="btn btn-quiet wide" data-act="manual">${ic('pencil', 17)}Type it in instead</button>` : ''}
@@ -50,7 +57,7 @@ ACT.redeem = async b => {
   const res = await app.B.redeem(code);
   b.disabled = false; b.textContent = 'Redeem';
   if (res !== 'ok') { msg.className = 'msg bad'; msg.textContent = MSG[res] || MSG.error; return; }
-  S.plan = 'pro'; S.planSource = 'code'; S.usage = { used: S.usage.used || 0, limit: LIMITS.pro.scansPerDay };
+  S.plan = 'pro'; S.planSource = 'code'; S.usage = { ...S.usage, used: S.usage.used || 0, limit: LIMITS.pro.scansPerDay };
   kvSet('plan', { plan: 'pro', source: 'code' });
-  closeSheet(); refresh(); setTimeout(() => okToast('OMEGA Pro unlocked'), 300);
+  setLook(effectiveLook()); closeSheet(); refresh(); setTimeout(() => okToast('OMEGA Pro unlocked'), 300);
 };

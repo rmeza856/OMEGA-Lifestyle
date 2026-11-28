@@ -19,9 +19,9 @@ export const S = {
   backendMode: 'demo', session: null, email: '', plan: 'free', planSource: null,
   usage: { used: 0, limit: 3 },
   settings: { ...DEFAULT_SETTINGS }, settingsId: DEMO_SETTINGS_ID,
-  entries: [], workouts: [], sessions: [], runs: [], swims: [], rides: [], acts: [],
+  entries: [], workouts: [], sessions: [], runs: [], swims: [], rides: [], acts: [], meals: [],
   active: null,
-  ui: { screen: 'boot', tabScreen: { food: 'food', train: null, cal: 'cal', settings: 'settings' }, sport: 'lift', customId: null, foodView: 'today', cal: null, goalMenu: false, setMenu: false, editId: null, builder: null, authMode: 'login', runForm: null }
+  ui: { screen: 'boot', tabScreen: { food: 'food', train: null, cal: 'cal', settings: 'settings' }, sport: 'lift', customId: null, selecting: false, selEntries: [], mealPortion: 1, foodView: 'today', cal: null, goalMenu: false, setMenu: false, editId: null, builder: null, authMode: 'login', runForm: null }
 };
 
 export function loadFromRecords(recs, settingsId) {
@@ -35,6 +35,7 @@ export function loadFromRecords(recs, settingsId) {
   S.swims = of('swim').sort(newest);
   S.rides = of('bike').sort(newest);
   S.acts = of('activity').sort(newest);
+  S.meals = of('meal').sort((a, b) => (a.created ?? 0) - (b.created ?? 0));
   const st = live.find(r => r.kind === 'settings' && r.id === settingsId) || live.find(r => r.kind === 'settings');
   S.settings = { ...DEFAULT_SETTINGS, ...(st ? st.data : {}) };
   if (st) S.settingsId = st.id;

@@ -707,3 +707,97 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen .tagline { margin-top: -8px; color: var(--a-ink2); font-size: 13.5px; }
 .screen .tagline b { color: var(--a-ink); font-weight: 700; }
 .screen .sg-name { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+
+/* ----- Pro themes: dark looks with their own backgrounds. Sport and food colors never change. ----- */
+body[data-look="black"] { background: #000; }
+body[data-look="midnight"] { background: #080E1A; }
+body[data-look="gold"] { background: #0E0C08; }
+.screen[data-look="black"] {
+  --a-bg: #000000; --a-bg-0: rgba(0, 0, 0, 0); --a-s1: #0E0F12; --a-s2: #17191D; --a-s3: #23262C; --a-menu: #15171B;
+  --a-dot: #26292F; --a-bar: rgba(0, 0, 0, .9); --a-toast: #202328; --seg-track: #0E0F12; --seg-thumb: #23262C;
+}
+.screen[data-look="midnight"] {
+  --a-bg: #080E1A; --a-bg-0: rgba(8, 14, 26, 0); --a-s1: #0F1828; --a-s2: #172238; --a-s3: #212E48; --a-menu: #142036;
+  --a-dot: #24324D; --a-bar: rgba(8, 14, 26, .9); --a-toast: #212E48; --a-ink2: #A3ADC2; --a-ink3: #6F7A90; --seg-track: #0F1828; --seg-thumb: #212E48;
+}
+.screen[data-look="gold"] {
+  --a-bg: #0E0C08; --a-bg-0: rgba(14, 12, 8, 0); --a-s1: #1A1712; --a-s2: #231F18; --a-s3: #2F2A20; --a-menu: #211D16;
+  --a-dot: #3A3428; --a-bar: rgba(14, 12, 8, .9); --a-toast: #2F2A20; --a-ink2: #B3AA98; --a-ink3: #7E7663; --seg-track: #1A1712; --seg-thumb: #2F2A20;
+}
+.screen[data-look="gold"] [data-domain="cal"], .screen[data-look="gold"] [data-domain="neutral"] { --accent: var(--gold); --accent-ink: var(--gold); --accent-soft: rgba(230, 183, 49, .13); --accent-track: rgba(230, 183, 49, .2); --on-accent: #0E0C08; }
+.screen[data-look="gold"][data-tabc="cal"], .screen[data-look="gold"][data-tabc="settings"] { --tab-c: var(--gold); --tab-bg: rgba(230, 183, 49, .14); }
+.screen[data-look="gold"] .ah h1 { color: #F2E3B8; }
+.screen .themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 14px 0 12px; }
+.screen .theme { position: relative; display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--a-ink2); text-align: center; }
+.screen .theme i { width: 46px; height: 46px; border-radius: 14px; display: block; position: relative; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .35); transition: box-shadow .2s; }
+.screen .theme i::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: 9px; height: 6px; border-radius: 3px; background: var(--food); }
+.screen .theme.on i { box-shadow: 0 0 0 2.5px var(--a-ink); }
+.screen .theme.on span:not(.pro-tag) { color: var(--a-ink); }
+.screen .theme .pro-tag { position: absolute; top: -6px; right: 0; height: 17px; padding: 0 5px; font-size: 9px; }
+.screen .t-night i { background: #0B0D11; } .screen .t-day i { background: #F2F3F5; } .screen .t-black i { background: #000; }
+.screen .t-midnight i { background: #0F1828; } .screen .t-gold i { background: linear-gradient(160deg, #2A2214, #0E0C08); }
+.screen .t-gold i::after { background: #E6B731; }
+.screen .sg-end { display: inline-flex; align-items: center; gap: 8px; }
+.screen .sheet .rep-list { margin: 0; background: var(--a-s2); }
+
+/* ----- saved meals ----- */
+.screen .lh-r { display: inline-flex; align-items: center; gap: 12px; }
+.screen .mcards { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+.screen .mcards::-webkit-scrollbar { display: none; }
+.screen .mcard { position: relative; flex: none; width: 132px; min-height: 72px; display: grid; align-content: start; gap: 3px; padding: 11px 12px; border-radius: 14px; background: var(--a-s2); text-align: left; }
+.screen .mcard b { font-size: 14px; font-weight: 650; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.screen .mcard small { color: var(--a-ink3); font-size: 12px; }
+.screen .mcard.new { width: 104px; place-content: center; justify-items: center; color: var(--a-ink2); font-size: 13px; font-weight: 600; background: transparent; box-shadow: inset 0 0 0 1.5px var(--a-s3); }
+.screen .mcard.new .ic { color: var(--accent-ink); }
+.screen .mcard .pro-tag { position: absolute; top: 6px; right: 6px; height: 17px; padding: 0 5px; font-size: 9px; }
+.screen .ml-sub { color: var(--a-ink2); font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.screen .ml-list { display: grid; padding: 2px 14px; border-radius: 16px; background: var(--a-s2); }
+.screen .card .ml-list { padding: 0; background: none; }
+.screen .ml-list li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 0; }
+.screen .ml-list li + li { border-top: 1px solid var(--a-line); }
+.screen .ml-n { flex: 1; min-width: 0; display: grid; }
+.screen .ml-n b { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen .ml-n small { color: var(--a-ink3); font-size: 12px; }
+.screen .ml-k { font-family: var(--f-num); font-weight: 750; font-stretch: 90%; font-size: 17px; font-variant-numeric: tabular-nums; }
+.screen .ml-total { color: var(--a-ink2); font-size: 14px; text-align: center; }
+.screen .ml-total b { font-family: var(--f-num); font-weight: 800; font-size: 22px; color: var(--a-ink); }
+.screen .sel-hint { margin: -6px 20px 0; color: var(--accent-ink); font-size: 13px; }
+.screen .thumb.sel-ck { background: transparent; box-shadow: inset 0 0 0 2px var(--a-s3); border-radius: 50%; width: 30px; height: 30px; margin: 0 7px; color: transparent; }
+.screen .thumb.sel-ck.on { background: var(--accent); box-shadow: none; color: var(--on-accent); }
+.screen .thumb.sel-ck .ic { width: 16px; height: 16px; }
+.screen .entry.picked { background: var(--accent-soft); }
+.screen .sel-bar { position: sticky; bottom: calc(var(--tab-h) + var(--safe-b) + 10px); z-index: 5; display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin: 0 16px; padding: 8px; border-radius: 20px; background: var(--a-menu); box-shadow: 0 10px 30px var(--a-shadow); }
+.screen .sel-bar .btn { height: 46px; }
+.screen .md-card { padding: 6px 16px; }
+.screen .md-card .bx-del { flex: none; }
+.screen .md-adds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 16px; }
+.screen .md-adds .btn { height: 44px; font-size: 14px; padding: 0 8px; gap: 5px; }
+.screen .md-total { display: grid; gap: 10px; }
+.screen .md-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 15px; }
+.screen .md-sum { color: var(--a-ink2); font-size: 14px; }
+.screen .md-sum b { font-family: var(--f-num); font-weight: 800; font-size: 20px; color: var(--a-ink); margin-right: 2px; }
+.screen .rc-serv { padding: 4px 2px; }
+.screen .rc-text { height: auto; min-height: 112px; padding: 12px 14px; line-height: 1.4; resize: vertical; font-size: 15px; }
+
+/* ----- "What should I order?" ----- */
+.screen .menu-row { margin: -4px 16px 0; }
+.screen .menu-btn { width: 100%; height: 46px; gap: 8px; }
+.screen .try-tag { height: 20px; padding: 0 7px; border-radius: 6px; background: var(--a-good-bg); color: var(--a-good); font-size: 11px; font-weight: 750; display: inline-flex; align-items: center; }
+.screen .mn-left { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--a-s2); }
+.screen .mn-left small { display: block; color: var(--a-ink3); font-size: 12px; font-weight: 600; }
+.screen .mn-left b { font-family: var(--f-num); font-weight: 800; font-size: 18px; }
+.screen .mn-mode { height: 26px; padding: 0 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; flex: none; }
+.screen .mn-imgs { display: flex; gap: 8px; }
+.screen .mn-imgs img { width: 72px; height: 92px; object-fit: cover; border-radius: 12px; }
+.screen .mn-list { display: grid; gap: 8px; }
+.screen .mn-pick, .screen .mn-avoid { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px; border-radius: 16px; background: var(--a-s2); }
+.screen .mn-avoid { grid-template-columns: 26px minmax(0, 1fr); background: transparent; box-shadow: inset 0 0 0 1.5px var(--a-s3); }
+.screen .mn-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--a-good-bg); color: var(--a-good); font-weight: 800; font-size: 13px; align-self: start; }
+.screen .mn-avoid .mn-n { background: var(--a-s3); color: var(--a-ink2); }
+.screen .mn-t { display: grid; gap: 1px; min-width: 0; }
+.screen .mn-t b { font-weight: 650; font-size: 14.5px; line-height: 1.3; }
+.screen .mn-t small { color: var(--a-ink2); font-size: 12.5px; }
+.screen .mn-t small + small { color: var(--a-ink3); }
+
+/* The app frame never scrolls itself (only pages and sheets do), even when something asks it to. */
+.screen, .screen .viewport { overflow: clip; }

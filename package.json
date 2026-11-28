@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",
-    "dexie": "^4.0.10"
+    "dexie": "^4.0.10",
+    "jspdf": "^4.2.1"
   },
   "devDependencies": {
     "vite": "^6.0.7",

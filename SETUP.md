@@ -10,7 +10,7 @@ The code is public, but it contains no keys or personal data. Your data lives in
 
 ## 2. Supabase (logins, your saved data, Pro codes)
 1. Create a free account at supabase.com and a new project named `omega`. Pick the region closest to you and save the database password somewhere safe.
-2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_omega.sql` and press **Run**. Then do the same with `supabase/migrations/0002_sports.sql` (swimming, biking and custom sports).
+2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_omega.sql` and press **Run**. Then do the same with `supabase/migrations/0002_sports.sql` (swimming, biking and custom sports) and `supabase/migrations/0003_meals.sql` (saved meals, recipe import and the menu helper).
 3. **Authentication › Sign In / Providers › Email**: turn **Confirm email** off. (On the free plan, Supabase's built-in email only reaches you, so friends couldn't confirm their accounts otherwise.)
 4. **Edge Functions › Deploy a new function › Via Editor**: name it `omega`, replace the sample code with all of `supabase/functions/omega/index.ts`, and deploy.
 5. **Edge Functions › Secrets**: add `ANTHROPIC_API_KEY` with your key from step 3 below.

@@ -1,12 +1,13 @@
-// Shrinks a photo before it leaves the phone: ~1,000 px for the AI, 96 px for the food list thumbnail.
-export async function prepImage(file) {
+// Shrinks a photo before it leaves the phone: ~1,000 px for the AI (larger for menus and recipes, which are
+// mostly small text), 96 px for the food list thumbnail.
+export async function prepImage(file, max = 1024) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.decoding = 'async';
     img.src = url;
     await img.decode();
-    const big = draw(img, 1024, 0.82);
+    const big = draw(img, max, 0.82);
     const thumb = draw(img, 96, 0.7, true);
     return { dataUrl: big, base64: big.split(',')[1], mediaType: 'image/jpeg', thumb };
   } finally { URL.revokeObjectURL(url); }

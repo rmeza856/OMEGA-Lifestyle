@@ -9,6 +9,7 @@ import { prepImage } from '../services/image.js';
 import { app } from '../services/app.js';
 import { openPro } from './pro.js';
 import { sportOf, sportByGoalKey, goalOf, setGoal } from '../data/sports.js';
+import { myMealsHtml, menuButton, addToDraft } from './meals.js';
 
 const RING_C = 2 * Math.PI * 68;
 export const goodChip = t => `<span class="good-chip">${ic('check', 13, 3)}${t}</span>`;
@@ -65,10 +66,11 @@ function macroRow(label, k, v, goal) {
   return `<div class="macro"><div class="macro-top"><span class="macro-label">${label}</span><span class="macro-val"><b data-k="${k}">${fmt(v)}</b> / ${fmt(goal)} g</span></div>
   <span class="bar"><span class="bar-fill" data-bar="${k}" style="width:${(Math.min(1, v / goal) * 100).toFixed(1)}%"></span></span></div>`;
 }
-const SRC = { photo: ['sparkles', 'Photo'], label: ['scan', 'Label'], typed: ['pencil', 'Typed'], recent: ['recent', 'Recent'], ai: ['sparkles', 'Typed'] };
+const SRC = { photo: ['sparkles', 'Photo'], label: ['scan', 'Label'], typed: ['pencil', 'Typed'], recent: ['recent', 'Recent'], ai: ['sparkles', 'Typed'], meal: ['list', 'Meal'], menu: ['sparkles', 'Menu pick'] };
 function entryRow(e, isNew) {
-  const [i, l] = SRC[e.src] || SRC.typed;
-  return `<li><button class="entry${isNew ? ' row-in' : ''}" data-act="entry" data-id="${e.id}"><span class="thumb">${e.thumb ? `<img src="${e.thumb}" alt="">` : ic(e.src === 'recent' ? 'recent' : 'pencil', 18)}</span>
+  const [i, l] = SRC[e.src] || SRC.typed, sel = S.ui.selecting, on = sel && S.ui.selEntries.includes(e.id);
+  const thumb = sel ? `<span class="thumb sel-ck${on ? ' on' : ''}">${ic('check', 18, 3)}</span>` : `<span class="thumb">${e.thumb ? `<img src="${e.thumb}" alt="">` : ic(e.src === 'recent' ? 'recent' : e.src === 'meal' ? 'list' : 'pencil', 18)}</span>`;
+  return `<li><button class="entry${isNew ? ' row-in' : ''}${on ? ' picked' : ''}" data-act="${sel ? 'sel-toggle' : 'entry'}" data-id="${e.id}"${sel ? ` role="checkbox" aria-checked="${on}"` : ''}>${thumb}
   <span class="entry-main"><b>${esc(e.name)}</b><small>${timeLabel(e.ts)} · ${ic(i, 12, 2.2)}${l}${e.note ? ` · ${esc(e.note)}` : ''}</small></span>
   <span class="entry-nums"><b>${fmt(e.kcal)}</b><small>${fmt(e.p)} P · ${fmt(e.c)} C</small></span></button></li>`;
 }
@@ -95,10 +97,13 @@ function foodToday() {
     <div class="hero-status" data-k="status">${todayLine(t)}</div>
   </section>
   <div class="actions">${snapButton()}<button class="btn btn-quiet" data-act="manual">${ic('pencil', 17)}Type it in</button></div>
+  <div class="menu-row">${menuButton()}</div>
   ${fileInput('snap-file')}
   ${isPro() ? (left <= 5 ? `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} AI scans left today</p>` : '') : `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} free AI scans left today · <button data-act="open-pro" data-reason="scans">Get more</button></p>`}
-  <div class="list-head"><span>Today</span><span data-k="count">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span></div>
-  ${list.length ? `<ul class="entries" data-k="entries">${list.map(e => entryRow(e)).join('')}</ul>` : `<div class="empty"><b>Nothing logged yet</b>Snap a photo of your meal or a nutrition label, or type it in.</div>`}`;
+  <div class="list-head"><span>Today</span><span class="lh-r"><span data-k="count">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span>${list.length && !S.ui.selecting ? `<button class="lh-btn" data-act="sel-start">Select</button>` : ''}</span></div>
+  ${S.ui.selecting ? '<p class="sel-hint">Tap the foods to save together as a meal.</p>' : ''}
+  ${list.length ? `<ul class="entries" data-k="entries">${list.map(e => entryRow(e)).join('')}</ul>` : `<div class="empty"><b>Nothing logged yet</b>Snap a photo of your meal or a nutrition label, or type it in.</div>`}
+  ${S.ui.selecting ? `<div class="sel-bar"><button class="btn btn-quiet" data-act="sel-cancel">Cancel</button><button class="btn btn-accent" data-act="sel-save">Save ${S.ui.selEntries.length || ''} as a meal</button></div>` : ''}`;
 }
 
 function weekLabel(k) {
@@ -146,7 +151,8 @@ function updateToday(newEntry) {
   const n = entriesOn(k).length; pg.querySelector('[data-k="count"]').textContent = `${n} ${n === 1 ? 'entry' : 'entries'}`;
   if (hit && !wasHit) setTimeout(() => okToast('On track today'), 700);
 }
-async function addEntry(e) {
+export async function addEntry(e) {
+  S.ui.selecting = false; S.ui.selEntries = [];
   const entry = { id: uid(), date: todayKey(), ts: Date.now(), ...e };
   await upsert('entry', entry);
   closeSheet();
@@ -203,7 +209,7 @@ function mealBody(a) {
     <div class="nf-row"><span>Carbs</span><span class="nf-ctl">${stepBtn('c', -1)}<b data-nf="c">${fmt(v.c)} g</b>${stepBtn('c', 1)}</span></div>
     <p class="nf-foot">Portions are judged from the photo. Adjust anything that looks off.</p></div>
   <div class="ai-note"><input id="ai-note" autocomplete="off" placeholder="Add a detail, e.g. 8 oz salmon" aria-label="Add a detail" value="${esc(a.note || '')}"><button class="lh-btn" data-act="recheck">Re-check</button></div>
-  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">Add to today</button></div>`;
+  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 function labelBody(a) {
   const s = a.serv, r = a.res, unit = s > 1 ? 'servings' : 'serving';
@@ -218,7 +224,7 @@ function labelBody(a) {
     <div class="nf-row"><span>Protein</span><b>${fmt(t.p)} g</b></div>
     <div class="nf-row"><span>Carbs</span><b>${fmt(t.c)} g</b></div>
     <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs</p></div>
-  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">Add to today</button></div>`;
+  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
 function errorBody(a) {
@@ -241,7 +247,7 @@ function aiFail(r) {
 async function runPhoto() {
   const a = S.ai, token = a.token = Symbol('scan');
   const r = await app.B.aiPhoto({ image: a.base64, mediaType: a.mediaType, note: a.note });
-  if (r && r.used != null) S.usage = { used: r.used, limit: r.limit };
+  if (r && r.used != null) S.usage = { ...S.usage, used: r.used, limit: r.limit };
   if (S.ai !== a || a.token !== token) return;
   if (r && r.error === 'limit') { closeSheet(); refreshScanNote(); setTimeout(() => openPro('limit'), 380); return; }
   if (!r || r.error || !r.result) { const [t, m] = aiFail(r); Object.assign(a, { phase: 'error', errTitle: t, err: m }); }
@@ -254,15 +260,18 @@ async function runPhoto() {
   refreshScanNote();
 }
 CHG.snap = async input => {
-  const file = input.files && input.files[0]; input.value = '';
-  if (!file) return;
+  const file = input.files && input.files[0], retake = input.id === 'snap-file-2'; input.value = '';
+  if (file) startScan(file, retake && S.ai ? !!S.ai.forMeal : false);
+};
+// forMeal: the photo adds a food to the meal being built instead of to today's log.
+export async function startScan(file, forMeal = false) {
   if (scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
   let img;
   try { img = await prepImage(file); } catch { toast(`${ic('info', 16, 2.2)}That photo couldn’t be opened. Try another.`); return; }
-  S.ai = { phase: 'scan', img: img.dataUrl, base64: img.base64, mediaType: img.mediaType, thumb: img.thumb, note: '' };
+  S.ai = { phase: 'scan', img: img.dataUrl, base64: img.base64, mediaType: img.mediaType, thumb: img.thumb, note: '', forMeal };
   openSheet('photo');
   runPhoto();
-};
+}
 ACT.recheck = () => {
   const a = S.ai; if (!a) return;
   if (scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
@@ -282,13 +291,14 @@ ACT.nf = b => {
 };
 ACT.serv = b => { S.ai.serv = Number(b.dataset.v); renderSheet(); };
 ACT['serv-step'] = b => { S.ai.serv = Math.min(12, Math.max(0.5, S.ai.serv + Number(b.dataset.d))); renderSheet(); };
-ACT['add-ai'] = () => { const a = S.ai; addEntry({ name: a.res.name, kcal: Math.round(a.vals.kcal), p: Math.round(a.vals.p), c: Math.round(a.vals.c), src: 'photo', thumb: a.thumb, note: a.portion !== 1 ? `${frac(a.portion)} portion` : '' }); };
-ACT['add-label'] = () => { const a = S.ai, s = a.serv, r = a.res; addEntry({ name: r.name, kcal: Math.round(r.calories * s), p: Math.round(r.protein_g * s), c: Math.round(r.carbs_g * s), src: 'label', thumb: a.thumb, note: `${frac(s)} ${s > 1 ? 'servings' : 'serving'}` }); };
+ACT['add-ai'] = () => { const a = S.ai; if (a.forMeal) { addToDraft({ name: a.res.name, kcal: a.vals.kcal, p: a.vals.p, c: a.vals.c }); return; } addEntry({ name: a.res.name, kcal: Math.round(a.vals.kcal), p: Math.round(a.vals.p), c: Math.round(a.vals.c), src: 'photo', thumb: a.thumb, note: a.portion !== 1 ? `${frac(a.portion)} portion` : '' }); };
+ACT['add-label'] = () => { const a = S.ai, s = a.serv, r = a.res; if (a.forMeal) { addToDraft({ name: `${r.name}${s !== 1 ? `, ${frac(s)} servings` : ''}`, kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s }); return; } addEntry({ name: r.name, kcal: Math.round(r.calories * s), p: Math.round(r.protein_g * s), c: Math.round(r.carbs_g * s), src: 'label', thumb: a.thumb, note: `${frac(s)} ${s > 1 ? 'servings' : 'serving'}` }); };
 
 // ----- type it in -----
 SH.manual = () => {
   const m = S.manual || {}, rec = recents();
   return `<div class="grabber"></div><div class="sh-head"><h2>Add food</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  ${myMealsHtml()}
   <div class="field-block" style="margin:0"><label class="f-label" for="m-name">What did you eat?</label><input class="f-input" id="m-name" autocomplete="off" placeholder="e.g. Turkey sandwich" value="${esc(m.name || '')}"></div>
   <div class="m-grid"><label class="m-f"><span>Calories</span><input id="m-kcal" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.kcal ?? ''}"></label><label class="m-f"><span>Protein g</span><input id="m-p" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.p ?? ''}"></label><label class="m-f"><span>Carbs g</span><input id="m-c" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.c ?? ''}"></label></div>
   <button class="btn btn-ghost" data-act="m-estimate">${ic('sparkles', 17, 2.2)}Fill in the numbers from the name</button>
@@ -306,7 +316,7 @@ ACT['m-estimate'] = async b => {
   const fields = sh.querySelectorAll('.m-f'); fields.forEach(f => f.classList.add('busy')); b.disabled = true;
   const r = await app.B.aiText({ text: name.value.trim() });
   fields.forEach(f => f.classList.remove('busy')); b.disabled = false;
-  if (r && r.used != null) S.usage = { used: r.used, limit: r.limit };
+  if (r && r.used != null) S.usage = { ...S.usage, used: r.used, limit: r.limit };
   if (r && r.error === 'limit') { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
   if (!r || r.error || !r.result) { msg.className = 'msg bad'; msg.textContent = aiFail(r)[1]; return; }
   sh.querySelector('#m-kcal').value = Math.round(r.result.calories); sh.querySelector('#m-p').value = Math.round(r.result.protein_g); sh.querySelector('#m-c').value = Math.round(r.result.carbs_g);
@@ -325,6 +335,7 @@ SH.entry = () => {
   return `<div class="grabber"></div><div class="sh-head"><h2>Edit food</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="field-block" style="margin:0"><label class="f-label" for="e-name">Name</label><input class="f-input" id="e-name" autocomplete="off" value="${esc(e.name)}"></div>
   <div class="m-grid"><label class="m-f"><span>Calories</span><input id="e-kcal" inputmode="numeric" value="${e.kcal}"></label><label class="m-f"><span>Protein g</span><input id="e-p" inputmode="numeric" value="${e.p}"></label><label class="m-f"><span>Carbs g</span><input id="e-c" inputmode="numeric" value="${e.c}"></label></div>
+  ${e.items && e.items.length ? `<div class="list-head sh-lh"><span>What's inside</span><span>${e.note ? esc(e.note) : ''}</span></div><ul class="ml-list">${e.items.map(x => `<li><span class="ml-n"><b>${esc(x.name)}</b><small>${fmt(x.p)} P · ${fmt(x.c)} C</small></span><span class="ml-k">${fmt(x.kcal)}</span></li>`).join('')}</ul>` : ''}
   <p class="note">${dayLabel(fromKey(e.date))} at ${timeLabel(e.ts)}</p>
   <div class="row2"><button class="btn btn-quiet" data-act="entry-delete">${ic('trash', 17)}Delete</button><button class="btn btn-accent" data-act="entry-save">Save</button></div>`;
 };
