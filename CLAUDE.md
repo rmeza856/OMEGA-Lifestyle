@@ -29,16 +29,17 @@ Personal fitness app for iPhone, built as an installable web app (PWA). The owne
 11. Published to GitHub and live on GitHub Pages in demo mode.
 12. Tests: `node tests/smoke.mjs` runs 50 end-to-end steps on an iPhone-sized screen in demo mode, all passing.
 
-## What to do next, in this order
+## What to do next
+The owner wants **building to start now** on step 2. Only step 1 (payments and Pro) stays a mockup with ideas, not code. Do both in the next session: build step 2, and present step 1 as a mockup (either order; ask the owner if unsure).
 
-### 1. Payments and Pro: mockup only, don't build yet
-The owner asked for this first: "tell me as a mockup how we should proceed to collect payment, how the menus for the premium plan should look and anything else before we go live." Make it a visual mockup (screens plus a short plan) and include:
+### 1. Payments and Pro: mockup and ideas only (do not build this part)
+The owner's request: "tell me as a mockup how we should proceed to collect payment, how the menus for the premium plan should look and anything else before we go live." Make it a visual mockup (screens plus a short plan) and include:
 - **How to collect payment.** Recommended: **Stripe now, on the web app** (Stripe Checkout for the purchase, Stripe Customer Portal for cancel and card changes, a Stripe webhook into a Supabase edge function that sets `profiles.plan = 'pro'` with `pro_source = 'stripe'`). The owner keeps about 97%. **App Store later:** wrap the same app with Capacitor, sell through Apple in-app purchase via RevenueCat, and keep one plan field for both. Apple keeps 15% under its Small Business Program, and needs a $99/year developer account. Check Apple's current rules for linking to web checkout before relying on them.
 - **Premium menus:** paywall sheet (monthly and yearly side by side, yearly preselected with "save X%"), upgrade spots (scan limit reached, locked history, 3rd sport, custom sports, removing pages, ads), the Plan section in Settings (current plan, renewal date, manage or cancel, restore purchase, enter a code), and a receipt/confirmation screen.
 - **Pricing:** show the math below and the recommendation.
 - **Before going live:** the checklist below.
 
-### 2. Rename, logo and the sports plan (build)
+### 2. Rename, logo and the sports plan: BUILD THIS NOW
 - Rename to OMEGA Lifestyle and swap in the logo (see above).
 - **Tab bar becomes Food · Train · Calendar · Settings.** Train holds every tracked sport, with a switcher at the top that remembers the last sport. Gym and Runs move inside Train unchanged.
 - **New sports, Swimming and Biking,** follow the Runs pattern. Swim: Freestyle, Mixed, Drills, Open water; yards (meters optional); pace per 100. Bike: Road, Indoor, Mountain, Commute; miles; average mph. Each has a weekly goal of 1–7.
