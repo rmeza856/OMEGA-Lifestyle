@@ -7,20 +7,20 @@ import { isPro, limits, labelsLeft, photosLeft, applyUsage, menuTryBack } from '
 import { prepImage } from '../services/image.js';
 import { app } from '../services/app.js';
 import { openPro } from './pro.js';
-import { addEntry, refreshFood, startScan } from './food.js';
+import { addEntry, refreshFood, startScan, macroBoxes, fillBoxes, fillHint } from './food.js';
 
 // Saved meals ("My meals"): a name and a list of foods. A recipe is a meal that makes several servings;
 // its foods are the whole pot and one serving is the total divided by `servings`.
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const proTag = () => `<span class="pro-tag">${ic('crown', 11, 2.4)}PRO</span>`;
-const sum = items => items.reduce((a, x) => ({ kcal: a.kcal + (+x.kcal || 0), p: a.p + (+x.p || 0), c: a.c + (+x.c || 0) }), { kcal: 0, p: 0, c: 0 });
+const sum = items => items.reduce((a, x) => ({ kcal: a.kcal + (+x.kcal || 0), p: a.p + (+x.p || 0), c: a.c + (+x.c || 0), f: a.f + (+x.f || 0) }), { kcal: 0, p: 0, c: 0, f: 0 });
 export function mealTotals(m) {
   const n = Math.max(1, Number(m.servings) || 1), s = sum(m.items || []);
-  return { kcal: Math.round(s.kcal / n), p: Math.round(s.p / n), c: Math.round(s.c / n) };
+  return { kcal: Math.round(s.kcal / n), p: Math.round(s.p / n), c: Math.round(s.c / n), f: Math.round(s.f / n) };
 }
 const canAddMeal = () => S.meals.length < limits().meals;
-const line = t => `${fmt(t.kcal)} kcal · ${fmt(t.p)} P · ${fmt(t.c)} C`;
-const itemList = (items, del) => `<ul class="ml-list">${items.map((x, i) => `<li><span class="ml-n"><b>${esc(x.name)}</b><small>${fmt(x.p)} P · ${fmt(x.c)} C</small></span><span class="ml-k">${fmt(x.kcal)}</span>${del ? `<button class="bx-del" data-act="${del}" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ic('x', 15, 2.4)}</button>` : ''}</li>`).join('')}</ul>`;
+const line = t => `${fmt(t.kcal)} kcal · ${fmt(t.p)} P · ${fmt(t.c)} C · ${fmt(t.f || 0)} F`;
+const itemList = (items, del) => `<ul class="ml-list">${items.map((x, i) => `<li><span class="ml-n"><b>${esc(x.name)}</b><small>${fmt(x.p)} P · ${fmt(x.c)} C · ${fmt(x.f || 0)} F</small></span><span class="ml-k">${fmt(x.kcal)}</span>${del ? `<button class="bx-del" data-act="${del}" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ic('x', 15, 2.4)}</button>` : ''}</li>`).join('')}</ul>`;
 
 // ----- My meals, at the top of the "Add food" sheet -----
 export function myMealsHtml() {
@@ -34,12 +34,12 @@ const MEAL_PORTIONS = [['All', 1], ['¾', 0.75], ['½', 0.5], ['¼', 0.25]];
 const SERVINGS = [['½', 0.5], ['1', 1], ['1½', 1.5], ['2', 2]];
 SH.logMeal = () => {
   const m = S.meals.find(x => x.id === S.ui.mealId); if (!m) return '';
-  const recipe = m.servings > 1, x = S.ui.mealPortion, per = mealTotals(m), t = { kcal: per.kcal * x, p: per.p * x, c: per.c * x };
+  const recipe = m.servings > 1, x = S.ui.mealPortion, per = mealTotals(m), t = { kcal: per.kcal * x, p: per.p * x, c: per.c * x, f: per.f * x };
   return `<div class="grabber"></div><div class="sh-head"><h2>${esc(m.name)}</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <p class="ml-sub">${recipe ? `Recipe · makes ${m.servings} servings` : plural(m.items.length, 'food')} · <button class="lh-btn" data-act="meal-edit">Edit</button></p>
   ${itemList(m.items)}
   <div class="portion"><p class="portion-q">${recipe ? 'How many servings?' : 'How much did you eat?'}</p><div class="opts" style="--n:4">${(recipe ? SERVINGS : MEAL_PORTIONS).map(([l, v]) => `<button class="chip${x === v ? ' on' : ''}" data-act="meal-portion" data-v="${v}">${l}</button>`).join('')}</div></div>
-  <p class="ml-total"><b>${fmt(t.kcal)}</b> kcal · ${fmt(t.p)} P · ${fmt(t.c)} C</p>
+  <p class="ml-total"><b>${fmt(t.kcal)}</b> kcal · ${fmt(t.p)} P · ${fmt(t.c)} C · ${fmt(t.f)} F</p>
   <button class="btn btn-accent wide" data-act="meal-log">Log ${esc(m.name)} · ${fmt(t.kcal)} kcal</button>
   <p class="note">Goes in today's log as one line. Tap it there to see what's inside.</p>`;
 };
@@ -49,8 +49,8 @@ ACT['meal-log'] = () => {
   const m = S.meals.find(x => x.id === S.ui.mealId); if (!m) return;
   const x = S.ui.mealPortion, f = x / Math.max(1, Number(m.servings) || 1), per = mealTotals(m), recipe = m.servings > 1;
   addEntry({
-    name: m.name, kcal: Math.round(per.kcal * x), p: Math.round(per.p * x), c: Math.round(per.c * x), src: 'meal', thumb: null, mealId: m.id,
-    items: m.items.map(i => ({ name: i.name, kcal: Math.round(i.kcal * f), p: Math.round(i.p * f), c: Math.round(i.c * f) })),
+    name: m.name, kcal: Math.round(per.kcal * x), p: Math.round(per.p * x), c: Math.round(per.c * x), f: Math.round(per.f * x), src: 'meal', thumb: null, mealId: m.id,
+    items: m.items.map(i => ({ name: i.name, kcal: Math.round(i.kcal * f), p: Math.round(i.p * f), c: Math.round(i.c * f), f: Math.round((i.f || 0) * f) })),
     note: recipe ? `${frac(x)} ${x > 1 ? 'servings' : 'serving'}` : x !== 1 ? `${frac(x)} portion` : ''
   });
 };
@@ -71,13 +71,13 @@ ACT['sel-save'] = () => {
   S.ui.saveName = items.length === 1 ? items[0].name : items.map(x => x.name).join(', ').slice(0, 40);
   openSheet('saveMeal');
 };
-function selectedItems() { return S.ui.selEntries.map(id => S.entries.find(e => e.id === id)).filter(Boolean).map(e => ({ name: e.name, kcal: +e.kcal || 0, p: +e.p || 0, c: +e.c || 0 })); }
+function selectedItems() { return S.ui.selEntries.map(id => S.entries.find(e => e.id === id)).filter(Boolean).map(e => ({ name: e.name, kcal: +e.kcal || 0, p: +e.p || 0, c: +e.c || 0, f: +e.f || 0 })); }
 SH.saveMeal = () => {
   const items = selectedItems();
   return `<div class="grabber"></div><div class="sh-head"><h2>Save as a meal</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="field-block" style="margin:0"><label class="f-label" for="sm-name">Meal name</label><input class="f-input" id="sm-name" maxlength="40" autocomplete="off" value="${esc(S.ui.saveName || '')}"></div>
   ${itemList(items)}
-  <p class="ml-total">${plural(items.length, 'food')} · <b>${fmt(sum(items).kcal)}</b> kcal · ${fmt(sum(items).p)} P · ${fmt(sum(items).c)} C</p>
+  <p class="ml-total">${plural(items.length, 'food')} · <b>${fmt(sum(items).kcal)}</b> kcal · ${fmt(sum(items).p)} P · ${fmt(sum(items).c)} C · ${fmt(sum(items).f)} F</p>
   <button class="btn btn-accent wide" data-act="save-meal-now">Save meal</button>`;
 };
 ACT['save-meal-now'] = async () => {
@@ -110,7 +110,7 @@ R.mealEdit = () => {
     <input type="file" id="md-snap" accept="image/*" data-change="snap-meal" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
     <section class="card md-total">
       <div class="md-row"><span>Makes</span><span class="stepper"><button data-act="md-serv" data-d="-1" aria-label="Fewer servings">${ic('minus', 14, 2.6)}</button><b data-k="md-serv">${d.servings}</b>${d.servings === 1 ? 'serving' : 'servings'}<button data-act="md-serv" data-d="1" aria-label="More servings">${ic('plus', 14, 2.6)}</button></span></div>
-      <div class="md-row"><span>${d.servings > 1 ? 'One serving' : 'Total'}</span><span class="md-sum"><b>${fmt(per.kcal)}</b> kcal · ${fmt(per.p)} P · ${fmt(per.c)} C</span></div>
+      <div class="md-row"><span>${d.servings > 1 ? 'One serving' : 'Total'}</span><span class="md-sum"><b>${fmt(per.kcal)}</b> kcal · ${fmt(per.p)} P · ${fmt(per.c)} C · ${fmt(per.f)} F</span></div>
       ${d.servings > 1 ? `<p class="note" style="text-align:left">Whole batch: ${line(t)}</p>` : ''}
     </section>
     ${d.id ? `<button class="btn btn-text" data-act="meal-delete" style="margin:0 16px">${ic('trash', 16, 2)}Delete this meal</button>` : ''}
@@ -121,7 +121,7 @@ INP['md-name'] = t => { draft().name = t.value; };
 ACT['meal-back'] = () => show('food', 'pop');
 ACT['md-del'] = b => { draft().items.splice(Number(b.dataset.i), 1); rerenderDraft(); };
 ACT['md-serv'] = b => { const d = draft(); d.servings = Math.min(24, Math.max(1, d.servings + Number(b.dataset.d))); rerenderDraft(); };
-export function addToDraft(item) { draft().items.push({ name: item.name, kcal: Math.round(+item.kcal || 0), p: Math.round(+item.p || 0), c: Math.round(+item.c || 0) }); closeSheet(); rerenderDraft(); okToast(`${esc(item.name)} added`); }
+export function addToDraft(item) { draft().items.push({ name: item.name, kcal: Math.round(+item.kcal || 0), p: Math.round(+item.p || 0), c: Math.round(+item.c || 0), f: Math.round(+item.f || 0) }); closeSheet(); rerenderDraft(); okToast(`${esc(item.name)} added`); }
 ACT['meal-save'] = async () => {
   const d = draft(), name = d.name.trim().slice(0, 40);
   if (!name) { cur().querySelector('#md-name').focus(); toast(`${ic('info', 16, 2.2)}Give the meal a name`); return; }
@@ -141,32 +141,22 @@ ACT['meal-delete-now'] = async () => { await remove('meal', draft().id); S.ui.me
 SH.mdRecent = () => {
   const rec = recents(12);
   return `<div class="grabber"></div><div class="sh-head"><h2>Recent foods</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-  ${rec.length ? `<ul class="recents">${rec.map((r, i) => `<li><button data-act="md-pick" data-i="${i}"><span><b>${esc(r.name)}</b><small>${fmt(r.kcal)} kcal · ${fmt(r.p)} P · ${fmt(r.c)} C</small></span>${ic('plus', 18, 2.4)}</button></li>`).join('')}</ul>` : '<p class="confirm-text">Foods you log show up here.</p>'}`;
+  ${rec.length ? `<ul class="recents">${rec.map((r, i) => `<li><button data-act="md-pick" data-i="${i}"><span><b>${esc(r.name)}</b><small>${fmt(r.kcal)} kcal · ${fmt(r.p)} P · ${fmt(r.c)} C · ${fmt(r.f || 0)} F</small></span>${ic('plus', 18, 2.4)}</button></li>`).join('')}</ul>` : '<p class="confirm-text">Foods you log show up here.</p>'}`;
 };
 ACT['md-recent'] = () => openSheet('mdRecent');
 ACT['md-pick'] = b => { const r = recents(12)[Number(b.dataset.i)]; if (r) addToDraft(r); };
 SH.mdType = () => `<div class="grabber"></div><div class="sh-head"><h2>Add a food</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="field-block" style="margin:0"><label class="f-label" for="mt-name">Food</label><input class="f-input" id="mt-name" autocomplete="off" placeholder="e.g. 2 eggs"></div>
-  <div class="m-grid"><label class="m-f"><span>Calories</span><input id="mt-kcal" inputmode="numeric" autocomplete="off" placeholder="0"></label><label class="m-f"><span>Protein g</span><input id="mt-p" inputmode="numeric" autocomplete="off" placeholder="0"></label><label class="m-f"><span>Carbs g</span><input id="mt-c" inputmode="numeric" autocomplete="off" placeholder="0"></label></div>
-  <button class="btn btn-ghost" data-act="mt-estimate">${ic('sparkles', 17, 2.2)}Fill in the numbers from the name</button>
-  <p class="msg" data-k="mt-msg"></p>
+  ${macroBoxes('mt')}
+  <p class="msg" data-k="mt-msg">${fillHint()}</p>
   <button class="btn btn-accent wide" data-act="mt-add">Add to meal</button>`;
 ACT['md-type'] = () => openSheet('mdType');
-ACT['mt-estimate'] = async b => {
-  const sh = sheetEl(), name = sh.querySelector('#mt-name'), msg = sh.querySelector('[data-k="mt-msg"]');
-  if (!name.value.trim()) { name.focus(); return; }
-  if (labelsLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
-  b.disabled = true; const r = await app.B.aiText({ text: name.value.trim() }); b.disabled = false;
-  applyUsage(r);
-  if (!r || r.error || !r.result) { msg.className = 'msg bad'; msg.textContent = r && r.error === 'limit' ? 'No label scans left today. Type the numbers instead.' : 'Couldn’t estimate that. Type the numbers instead.'; return; }
-  sh.querySelector('#mt-kcal').value = Math.round(r.result.calories); sh.querySelector('#mt-p').value = Math.round(r.result.protein_g); sh.querySelector('#mt-c').value = Math.round(r.result.carbs_g);
-  msg.className = 'msg ok'; msg.textContent = r.demo ? 'Sample estimate (demo mode).' : 'Estimated. Adjust anything that looks off.';
-};
-ACT['mt-add'] = () => {
-  const sh = sheetEl(), q = s => sh.querySelector(s), kcal = num(q('#mt-kcal').value, NaN);
-  if (!q('#mt-name').value.trim()) { q('#mt-name').focus(); return; }
-  if (!(kcal >= 0)) { q('#mt-kcal').focus(); return; }
-  addToDraft({ name: q('#mt-name').value.trim(), kcal, p: num(q('#mt-p').value), c: num(q('#mt-c').value) });
+ACT['mt-add'] = async b => {
+  const sh = sheetEl(), name = sh.querySelector('#mt-name').value.trim();
+  if (!name) { sh.querySelector('#mt-name').focus(); return; }
+  b.disabled = true; const res = await fillBoxes(sh, 'mt', name, sh.querySelector('[data-k="mt-msg"]')); b.disabled = false;
+  if (!res) return;
+  addToDraft({ name, ...res.vals });
 };
 CHG['snap-meal'] = input => { const file = input.files && input.files[0]; input.value = ''; if (file) startScan(file, true, 'label'); };
 
@@ -181,12 +171,12 @@ SH.recipe = () => {
   const r = S.rc || { phase: 'start' }, head = `<div class="grabber"></div><div class="sh-head"><h2>Add a recipe</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>`;
   if (r.phase === 'scan') return `${head}${r.img ? `<div class="photo scanning"><img class="photo-img" src="${r.img}" alt="Your recipe"><span class="scan"></span><span class="photo-tag">${ic('sparkles', 14, 2.2)}<span>Reading your recipe…</span></span></div>` : ''}<div class="skel"><i style="width:55%;height:18px"></i><i style="width:90%"></i><i style="width:100%;height:120px;border-radius:14px"></i></div>`;
   if (r.phase === 'result') {
-    const n = r.servings, t = sum(r.items), per = { kcal: t.kcal / n, p: t.p / n, c: t.c / n };
+    const n = r.servings, t = sum(r.items), per = { kcal: t.kcal / n, p: t.p / n, c: t.c / n, f: t.f / n };
     return `${head}<div class="field-block" style="margin:0"><label class="f-label" for="rc-name">Recipe name</label><input class="f-input" id="rc-name" maxlength="40" autocomplete="off" value="${esc(r.name)}"></div>
     <p class="ml-sub">${r.demo ? 'Sample recipe (demo mode). ' : ''}Remove anything that doesn't belong.</p>
     ${itemList(r.items, 'rc-del')}
     <div class="md-row rc-serv"><span>Makes</span><span class="stepper"><button data-act="rc-serv" data-d="-1" aria-label="Fewer servings">${ic('minus', 14, 2.6)}</button><b>${n}</b>${n === 1 ? 'serving' : 'servings'}<button data-act="rc-serv" data-d="1" aria-label="More servings">${ic('plus', 14, 2.6)}</button></span></div>
-    <p class="ml-total">One serving: <b>${fmt(per.kcal)}</b> kcal · ${fmt(per.p)} P · ${fmt(per.c)} C</p>
+    <p class="ml-total">One serving: <b>${fmt(per.kcal)}</b> kcal · ${fmt(per.p)} P · ${fmt(per.c)} C · ${fmt(per.f)} F</p>
     <button class="btn btn-accent wide" data-act="recipe-save">Save to My meals</button>`;
   }
   return `${head}${r.phase === 'error' ? `<div class="ai-error"><b>${esc(r.errTitle)}</b><span>${esc(r.err)}</span></div>` : '<p class="ml-sub">Snap a recipe card or cookbook page, or paste the recipe. The AI lists the ingredients and works out one serving.</p>'}
@@ -217,7 +207,7 @@ async function readRecipe() {
   const out = res && res.result;
   if (!out || res.error || out.kind !== 'recipe' || !out.ingredients || !out.ingredients.length) {
     Object.assign(r, { phase: 'error', errTitle: out && out.kind === 'not_recipe' ? 'No recipe found' : 'Couldn’t read that', err: out && out.kind === 'not_recipe' ? 'Try a clearer photo of the ingredient list, or paste the recipe.' : 'Try again, or paste the recipe instead.' });
-  } else Object.assign(r, { phase: 'result', demo: !!res.demo, name: out.name || 'Recipe', servings: Math.max(1, Math.round(out.servings) || 1), items: out.ingredients.map(x => ({ name: x.name, kcal: Math.round(x.calories), p: Math.round(x.protein_g), c: Math.round(x.carbs_g) })) });
+  } else Object.assign(r, { phase: 'result', demo: !!res.demo, name: out.name || 'Recipe', servings: Math.max(1, Math.round(out.servings) || 1), items: out.ingredients.map(x => ({ name: x.name, kcal: Math.round(x.calories), p: Math.round(x.protein_g), c: Math.round(x.carbs_g), f: Math.round(x.fat_g || 0) })) });
   if (sheetKind === 'recipe') renderSheet();
 }
 ACT['rc-del'] = b => { S.rc.items.splice(Number(b.dataset.i), 1); keepName(); renderSheet(); };
@@ -234,7 +224,7 @@ ACT['recipe-save'] = async () => {
 // ----- "What should I order?": ranks menu dishes against what's left today -----
 export function leftToday() {
   const g = S.settings, t = totalsOn(todayKey()), target = targetOf(g);
-  return { kcal: Math.round(target - t.kcal), p: g.protein ? Math.round(g.protein - t.p) : null, c: g.carbs ? Math.round(g.carbs - t.c) : null, mode: g.mode, target, protein: g.protein || null, carbs: g.carbs || null };
+  return { kcal: Math.round(target - t.kcal), p: g.protein ? Math.round(g.protein - t.p) : null, c: g.carbs ? Math.round(g.carbs - t.c) : null, f: g.fat ? Math.round(g.fat - t.f) : null, mode: g.mode, target, protein: g.protein || null, carbs: g.carbs || null };
 }
 const backDay = d => d.toLocaleDateString('en-US', { weekday: 'long' });
 export function menuButton() {
@@ -255,7 +245,7 @@ SH.menu = () => {
   const m = S.mn || { phase: 'start', imgs: [] }, head = `<div class="grabber"></div><div class="sh-head"><h2>What should I order?</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>`;
   if (m.phase === 'scan') return `${head}${leftCard()}<div class="mn-imgs">${m.imgs.map(i => `<img src="${i.dataUrl}" alt="Menu page">`).join('')}</div><p class="ml-sub">${ic('sparkles', 14, 2.2)} Reading the menu and ranking dishes for your goal…</p><div class="skel"><i style="width:80%"></i><i style="width:100%;height:56px;border-radius:12px"></i><i style="width:100%;height:56px;border-radius:12px"></i></div>`;
   if (m.phase === 'result') {
-    const r = m.res, pick = (x, i) => `<li class="mn-pick"><span class="mn-n">${i + 1}</span><span class="mn-t"><b>${esc(x.name)}</b><small>About ${fmt(x.calories)} kcal · ${fmt(x.protein_g)} g protein</small><small>${esc(x.why)}</small></span><button class="btn-sm" data-act="menu-log" data-i="${i}">Log</button></li>`;
+    const r = m.res, pick = (x, i) => `<li class="mn-pick"><span class="mn-n">${i + 1}</span><span class="mn-t"><b>${esc(x.name)}</b><small>About ${fmt(x.calories)} kcal · ${fmt(x.protein_g)} g protein · ${fmt(x.carbs_g)} g carbs · ${fmt(x.fat_g || 0)} g fat</small><small>${esc(x.why)}</small></span><button class="btn-sm" data-act="menu-log" data-i="${i}">Log</button></li>`;
     return `${head}${leftCard()}
     <div class="list-head sh-lh"><span>Best picks for you</span>${m.demo ? '<span>Sample answer</span>' : ''}</div>
     <ul class="mn-list">${r.picks.slice(0, 3).map(pick).join('')}</ul>
@@ -291,6 +281,6 @@ ACT['menu-run'] = async () => {
 };
 ACT['menu-log'] = b => {
   const x = S.mn && S.mn.res && S.mn.res.picks[Number(b.dataset.i)]; if (!x) return;
-  addEntry({ name: x.name, kcal: Math.round(x.calories), p: Math.round(x.protein_g), c: Math.round(x.carbs_g), src: 'menu', thumb: null, note: 'Menu pick' });
+  addEntry({ name: x.name, kcal: Math.round(x.calories), p: Math.round(x.protein_g), c: Math.round(x.carbs_g), f: Math.round(x.fat_g || 0), src: 'menu', thumb: null, note: 'Menu pick' });
 };
 export { backDay };

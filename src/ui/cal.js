@@ -83,7 +83,7 @@ R.calDay = () => {
     food = `<div class="dc-head"><span class="dc-k"><i class="dot f hit"></i>Food</span>${fs.hit ? goodChip('Hit') : `<span class="miss-chip">${isToday ? 'In progress' : 'Missed'}</span>`}</div>
       <p class="dc-big"><b>${fmt(f.kcal)}</b>/ ${fmt(target)} kcal</p>
       <span class="bar"><span class="bar-fill" style="width:${(Math.min(1, f.kcal / (target || 1)) * 100).toFixed(1)}%"></span></span>
-      <p class="dc-mac"><span>Protein <b>${fmt(f.p)}</b>${g.protein ? ` / ${fmt(g.protein)} g` : ' g'}</span><span>Carbs <b>${fmt(f.c)}</b>${g.carbs ? ` / ${fmt(g.carbs)} g` : ' g'}</span></p>
+      <p class="dc-mac"><span>Protein <b>${fmt(f.p)}</b>${g.protein ? ` / ${fmt(g.protein)} g` : ' g'}</span><span>Carbs <b>${fmt(f.c)}</b>${g.carbs ? ` / ${fmt(g.carbs)} g` : ' g'}</span><span>Fat <b>${fmt(f.f)}</b>${g.fat ? ` / ${fmt(g.fat)} g` : ' g'}</span></p>
       ${fs.hit || isToday ? '' : `<p class="dc-sub">${fs.reason}</p>`}`;
   } else food = `<div class="dc-head"><span class="dc-k"><i class="dot f"></i>Food</span></div><p class="dc-title">Nothing logged</p>`;
   const ids = tracked(), s = fromKey(weekStart(k));

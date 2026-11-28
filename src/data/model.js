@@ -2,8 +2,8 @@ import { addDays, fromKey, todayKey, weekKeys, key, fmt } from '../lib/util.js';
 
 export const DEMO_SETTINGS_ID = '00000000-0000-4000-8000-00000000a0b1';
 export const DEFAULT_SETTINGS = {
-  look: 'night', mode: 'maint', maint: 2400, cut: 1900, bulk: 2700, protein: 180, carbs: null,
-  kWin: 150, cWin: 25, lifts: 3, runs: 2, swims: 2, rides: 2,
+  look: 'night', mode: 'maint', maint: 2400, cut: 1900, bulk: 2700, protein: 180, carbs: null, fat: null,
+  kWin: 150, cWin: 25, fWin: 10, lifts: 3, runs: 2, swims: 2, rides: 2,
   runTypes: ['Easy', 'Long run', 'Fartlek', 'Tempo', 'Intervals', 'Race'],
   swimTypes: ['Freestyle', 'Mixed', 'Drills', 'Open water'],
   bikeTypes: ['Road', 'Indoor', 'Mountain', 'Commute'],
@@ -52,16 +52,18 @@ export function foodStatus(t, g = S.settings) {
   const kOK = mode === 'cut' ? dk <= 0 : mode === 'bulk' ? dk >= 0 : Math.abs(dk) <= g.kWin;
   const pOK = !g.protein || t.p >= g.protein;
   const cOK = !g.carbs || Math.abs(t.c - g.carbs) <= g.cWin;
+  const fOK = !g.fat || Math.abs((t.f || 0) - g.fat) <= (g.fWin ?? 10);
   const parts = [];
   if (!kOK) parts.push(dk > 0 ? `${fmt(dk)} kcal over` : `${fmt(-dk)} kcal ${mode === 'bulk' ? 'short' : 'under'}`);
   if (!pOK) parts.push(`${fmt(g.protein - t.p)} g protein short`);
   if (kOK && pOK && !cOK) parts.push(t.c > g.carbs ? `${fmt(t.c - g.carbs)} g carbs over` : `${fmt(g.carbs - t.c)} g carbs under`);
-  return { hit: kOK && pOK && cOK, reason: parts.join(', ') };
+  if (kOK && pOK && !fOK) parts.push((t.f || 0) > g.fat ? `${fmt((t.f || 0) - g.fat)} g fat over` : `${fmt(g.fat - (t.f || 0))} g fat under`);
+  return { hit: kOK && pOK && cOK && fOK, reason: parts.join(', ') };
 }
 
 // ----- derived data -----
 export const entriesOn = k => S.entries.filter(e => e.date === k);
-export function totalsOn(k) { return entriesOn(k).reduce((a, e) => ({ kcal: a.kcal + (+e.kcal || 0), p: a.p + (+e.p || 0), c: a.c + (+e.c || 0), n: a.n + 1 }), { kcal: 0, p: 0, c: 0, n: 0 }); }
+export function totalsOn(k) { return entriesOn(k).reduce((a, e) => ({ kcal: a.kcal + (+e.kcal || 0), p: a.p + (+e.p || 0), c: a.c + (+e.c || 0), f: a.f + (+e.f || 0), n: a.n + 1 }), { kcal: 0, p: 0, c: 0, f: 0, n: 0 }); }
 export const sessionsOn = k => S.sessions.filter(s => s.date === k);
 export const runsOn = k => S.runs.filter(r => r.date === k);
 export function dayInfo(k) {

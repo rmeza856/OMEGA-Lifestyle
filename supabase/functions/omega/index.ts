@@ -32,7 +32,7 @@ const json = (body: unknown, status = 200) =>
 const PHOTO_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "name", "description", "serving_size", "servings_per_container", "calories", "protein_g", "carbs_g"],
+  required: ["kind", "name", "description", "serving_size", "servings_per_container", "calories", "protein_g", "carbs_g", "fat_g"],
   properties: {
     kind: { type: "string", enum: ["meal", "label", "not_food"] },
     name: { type: "string" },
@@ -42,12 +42,13 @@ const PHOTO_SCHEMA = {
     calories: { type: "number" },
     protein_g: { type: "number" },
     carbs_g: { type: "number" },
+    fat_g: { type: "number" },
   },
 };
 const LABEL_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "name", "serving_size", "servings_per_container", "calories", "protein_g", "carbs_g", "barcode_digits"],
+  required: ["kind", "name", "serving_size", "servings_per_container", "calories", "protein_g", "carbs_g", "fat_g", "barcode_digits"],
   properties: {
     kind: { type: "string", enum: ["label", "barcode", "meal", "other"] },
     name: { type: "string" },
@@ -56,12 +57,13 @@ const LABEL_SCHEMA = {
     calories: { type: "number" },
     protein_g: { type: "number" },
     carbs_g: { type: "number" },
+    fat_g: { type: "number" },
     barcode_digits: { type: "string" },
   },
 };
 const LABEL_SYSTEM = `You read packaged-food photos for a personal food log. Decide what the photo shows:
 
-- "label": a Nutrition Facts panel or another printed nutrition label is readable. Copy the numbers for ONE serving exactly as printed: calories, protein in grams, total carbohydrate in grams. serving_size: the printed serving size, for example "2/3 cup (55g)". servings_per_container: as printed, or 0. name: the product name if you can see it, otherwise a short plain description. barcode_digits: "".
+- "label": a Nutrition Facts panel or another printed nutrition label is readable. Copy the numbers for ONE serving exactly as printed: calories, protein in grams, total carbohydrate in grams, total fat in grams. serving_size: the printed serving size, for example "2/3 cup (55g)". servings_per_container: as printed, or 0. name: the product name if you can see it, otherwise a short plain description. barcode_digits: "".
 - "barcode": no readable nutrition label, but a product barcode is visible. barcode_digits: the digits printed under the barcode, with no spaces. Use zeros and empty strings for the rest.
 - "meal": food on a plate or in a bowl, not a package. Use zeros and empty strings.
 - "other": anything else. Use zeros and empty strings.
@@ -74,14 +76,14 @@ function fromOFF(p: Record<string, unknown> | null) {
   if (!p) return null;
   const n = (p.nutriments ?? {}) as Record<string, unknown>, sq = Number(p.serving_quantity) || 0;
   const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
-  let kcal = num(n["energy-kcal_serving"]), prot = num(n.proteins_serving), carb = num(n.carbohydrates_serving), serving = String(p.serving_size ?? "");
+  let kcal = num(n["energy-kcal_serving"]), prot = num(n.proteins_serving), carb = num(n.carbohydrates_serving), fat = num(n.fat_serving), serving = String(p.serving_size ?? "");
   if (kcal == null && num(n["energy_serving"]) != null) kcal = (num(n["energy_serving"]) as number) / 4.184;
   if (kcal == null) {
     let k100 = num(n["energy-kcal_100g"]);
     if (k100 == null && num(n["energy_100g"]) != null) k100 = (num(n["energy_100g"]) as number) / 4.184;
     if (k100 == null) return null;
     const f = sq > 0 ? sq / 100 : 1;
-    kcal = k100 * f; prot = (num(n.proteins_100g) || 0) * f; carb = (num(n.carbohydrates_100g) || 0) * f;
+    kcal = k100 * f; prot = (num(n.proteins_100g) || 0) * f; carb = (num(n.carbohydrates_100g) || 0) * f; fat = (num(n.fat_100g) || 0) * f;
     if (!(sq > 0)) serving = "100 g";
   }
   const brand = String(p.brands ?? "").split(",")[0].trim(), name = String(p.product_name ?? "").trim() || "Packaged food";
@@ -89,7 +91,7 @@ function fromOFF(p: Record<string, unknown> | null) {
   return {
     kind: "label", source: "barcode", name: (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name).slice(0, 60),
     description: "From the barcode", serving_size: serving, servings_per_container: pq > 0 && sq > 0 ? Math.round(pq / sq) : 0,
-    calories: Math.round(kcal), protein_g: Math.round(prot || 0), carbs_g: Math.round(carb || 0),
+    calories: Math.round(kcal), protein_g: Math.round(prot || 0), carbs_g: Math.round(carb || 0), fat_g: Math.round(fat || 0),
   };
 }
 async function lookupBarcode(code: string) {
@@ -103,7 +105,7 @@ async function lookupBarcode(code: string) {
   return null;
 }
 
-const NUTRI = { name: { type: "string" }, calories: { type: "number" }, protein_g: { type: "number" }, carbs_g: { type: "number" } };
+const NUTRI = { name: { type: "string" }, calories: { type: "number" }, protein_g: { type: "number" }, carbs_g: { type: "number" }, fat_g: { type: "number" } };
 const RECIPE_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -112,10 +114,10 @@ const RECIPE_SCHEMA = {
     kind: { type: "string", enum: ["recipe", "not_recipe"] },
     name: { type: "string" },
     servings: { type: "number" },
-    ingredients: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "calories", "protein_g", "carbs_g"], properties: NUTRI } },
+    ingredients: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "calories", "protein_g", "carbs_g", "fat_g"], properties: NUTRI } },
   },
 };
-const DISH = { type: "object", additionalProperties: false, required: ["name", "why", "calories", "protein_g", "carbs_g"], properties: { ...NUTRI, why: { type: "string" } } };
+const DISH = { type: "object", additionalProperties: false, required: ["name", "why", "calories", "protein_g", "carbs_g", "fat_g"], properties: { ...NUTRI, why: { type: "string" } } };
 const MENU_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -125,29 +127,30 @@ const MENU_SCHEMA = {
 const TEXT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "description", "calories", "protein_g", "carbs_g"],
+  required: ["name", "description", "calories", "protein_g", "carbs_g", "fat_g"],
   properties: {
     name: { type: "string" },
     description: { type: "string" },
     calories: { type: "number" },
     protein_g: { type: "number" },
     carbs_g: { type: "number" },
+    fat_g: { type: "number" },
   },
 };
 
 const PHOTO_SYSTEM = `You estimate nutrition for a personal food log. The user sends one photo. Decide what it shows:
 
-- "label": a Nutrition Facts panel or another printed nutrition label is readable. Copy the numbers for ONE serving exactly as printed: calories, protein in grams, total carbohydrate in grams. Put the printed serving size in serving_size (for example "2/3 cup (55g)") and the servings per container in servings_per_container (0 if it isn't shown). For name, use the product name if you can see it, otherwise a short plain description. description: "Read from the label".
+- "label": a Nutrition Facts panel or another printed nutrition label is readable. Copy the numbers for ONE serving exactly as printed: calories, protein in grams, total carbohydrate in grams, total fat in grams. Put the printed serving size in serving_size (for example "2/3 cup (55g)") and the servings per container in servings_per_container (0 if it isn't shown). For name, use the product name if you can see it, otherwise a short plain description. description: "Read from the label".
 - "meal": food or drink to be eaten. Estimate the total for everything shown that one person would eat as pictured. Judge portion sizes from plates, bowls, hands, utensils and packaging. name: a short name of at most five words. description: one sentence listing the items with estimated amounts, for example "About 8 oz salmon, 1½ cups white rice and 1 cup broccoli". serving_size: "". servings_per_container: 0.
 - "not_food": the photo shows neither. Use zeros and empty strings.
 
 Round calories to the nearest 10 and grams to whole numbers. If the user adds a note, trust it over what you see in the photo.`;
 
-const TEXT_SYSTEM = `You estimate nutrition for a personal food log from a short description of what someone ate. Assume typical restaurant or home portions unless amounts are given, and trust any amounts the user gives. name: a cleaned-up short name of at most five words. description: one sentence with the amounts you assumed. Round calories to the nearest 10 and grams to whole numbers.`;
+const TEXT_SYSTEM = `You estimate nutrition (calories, protein, carbohydrate and fat) for a personal food log from a short description of what someone ate. Assume typical restaurant or home portions unless amounts are given, and trust any amounts the user gives. If the user already knows some of the numbers, return those exactly and estimate only the rest, so the total stays consistent (about 4 kcal per gram of protein or carbohydrate and 9 per gram of fat). name: a cleaned-up short name of at most five words. description: one sentence with the amounts you assumed. Round calories to the nearest 10 and grams to whole numbers.`;
 
 const RECIPE_SYSTEM = `You turn a recipe into nutrition for a personal food log. The user sends a photo of a recipe (a card, a cookbook page or a screenshot) or pastes its text.
 
-List each ingredient with its amount in the name, for example "Lean ground turkey, 2 lb", and the calories, protein in grams and carbohydrate in grams for that whole amount. Leave out water, salt and other ingredients with no calories. servings: how many servings the recipe says it makes; if it doesn't say, estimate from the amounts (at least 1). name: the recipe's title, or a short plain name of at most five words. Round calories to the nearest 10 and grams to whole numbers.
+List each ingredient with its amount in the name, for example "Lean ground turkey, 2 lb", and the calories, protein in grams, carbohydrate in grams and fat in grams for that whole amount. Leave out water, salt and other ingredients with no calories. servings: how many servings the recipe says it makes; if it doesn't say, estimate from the amounts (at least 1). name: the recipe's title, or a short plain name of at most five words. Round calories to the nearest 10 and grams to whole numbers.
 
 If it isn't a recipe, use kind "not_recipe", an empty name and an empty ingredients list.`;
 
@@ -158,7 +161,7 @@ Pick the 3 dishes from the menu that fit best, best first, and 1 dish to go easy
 - Bulking: reach the calories left, with plenty of protein.
 - Maintaining: land close to the calories left.
 - If protein is still needed today, favor protein.
-You may suggest one simple change that makes a dish fit better (dressing on the side, half the rice, no bun); put it in the dish name. For each dish, estimate calories, protein in grams and carbohydrate in grams for a typical restaurant portion, and write why: one short sentence on how it fits what's left, for example "High protein, fits with about 140 kcal to spare". Use only dishes shown on the menu. Round calories to the nearest 10.
+You may suggest one simple change that makes a dish fit better (dressing on the side, half the rice, no bun); put it in the dish name. For each dish, estimate calories, protein in grams, carbohydrate in grams and fat in grams for a typical restaurant portion, and write why: one short sentence on how it fits what's left, for example "High protein, fits with about 140 kcal to spare". Use only dishes shown on the menu. Round calories to the nearest 10.
 
 If the photos don't show a menu, use kind "not_menu", an empty picks list, and an avoid dish with empty strings and zeros.`;
 
@@ -315,7 +318,9 @@ Deno.serve(async (req) => {
     } else {
       const text = typeof body.text === "string" ? body.text.slice(0, 300).trim() : "";
       if (!text) return json({ error: "bad_request" }, 400);
-      result = await askClaude(model, TEXT_SYSTEM, [{ type: "text", text: `I ate: ${text}` }], TEXT_SCHEMA);
+      const k = body.known ?? {}, known = [["calories", n(k.kcal, 0, 9000), ""], ["protein", n(k.p, 0, 500), " g"], ["carbohydrate", n(k.c, 0, 1500), " g"], ["fat", n(k.f, 0, 500), " g"]]
+        .filter(([, v]) => v != null).map(([label, v, unit]) => `${label} ${v}${unit}`).join(", ");
+      result = await askClaude(model, TEXT_SYSTEM, [{ type: "text", text: `I ate: ${text}${known ? `\nNumbers I already know: ${known}.` : ""}` }], TEXT_SCHEMA);
     }
     if ("error" in result) return json({ error: result.error, ...counts() }, result.error === "declined" ? 422 : 502);
     await logUse(freeMenu ? "menu_free" : action, result);

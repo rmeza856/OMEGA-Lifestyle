@@ -41,6 +41,7 @@ R.settings = () => {
       <div class="sg-row total"><span>Today’s target</span><span class="sg-val"><b data-k="target">${fmt(targetOf(g))}</b>kcal</span></div>
       <div class="sg-row"><span>Protein</span>${field('protein', g.protein, 'g')}</div>
       <div class="sg-row"><span>Carbs <small>optional</small></span>${field('carbs', g.carbs, 'g', 'None')}</div>
+      <div class="sg-row"><span>Fat <small>optional</small></span>${field('fat', g.fat, 'g', 'None')}</div>
     </div>${S.ui.setMenu ? goalMenu(' right') : ''}</div>
 
     <div class="sgroup"><p class="sg-title">Counts as a hit</p><div class="sg">
@@ -48,6 +49,7 @@ R.settings = () => {
       <div class="sg-row"><span>Maintenance window</span><span class="sg-field">±&nbsp;${field('kWin', g.kWin, 'kcal')}</span></div>
       <div class="sg-row"><span>Protein</span><span class="sg-val">At least your goal</span></div>
       <div class="sg-row"><span>Carbs window</span><span class="sg-field">±&nbsp;${field('cWin', g.cWin, 'g')}</span></div>
+      <div class="sg-row"><span>Fat window</span><span class="sg-field">±&nbsp;${field('fWin', g.fWin ?? 10, 'g')}</span></div>
     </div></div>
 
     <div class="sgroup"><p class="sg-title">Weekly goals</p><div class="sg">${ids.map(step).join('')}<div class="sg-row"><span>Weeks start</span><span class="sg-val">Monday</span></div><div class="sg-row"><span>Units</span><span class="sg-val">lbs · miles</span></div>
@@ -81,8 +83,8 @@ function updateDependents() {
 }
 CHG['set-num'] = async t => {
   const k = t.dataset.k, raw = t.value.trim();
-  const LIM = { maint: [800, 8000], cut: [600, 8000], bulk: [800, 9000], protein: [0, 500], carbs: [0, 1200], kWin: [0, 1000], cWin: [0, 300] };
-  if (k === 'carbs' && raw === '') { await saveSettings({ carbs: null }); updateDependents(); return; }
+  const LIM = { maint: [800, 8000], cut: [600, 8000], bulk: [800, 9000], protein: [0, 500], carbs: [0, 1200], fat: [0, 500], fWin: [0, 200], kWin: [0, 1000], cWin: [0, 300] };
+  if ((k === 'carbs' || k === 'fat') && raw === '') { await saveSettings({ [k]: null }); updateDependents(); return; }
   const v = Math.round(num(raw, NaN)), [lo, hi] = LIM[k];
   if (!Number.isFinite(v) || v < lo || v > hi) { t.value = S.settings[k] ?? ''; toast(`${ic('info', 16, 2.2)}Use a number between ${fmt(lo)} and ${fmt(hi)}`); return; }
   t.value = v; await saveSettings({ [k]: v }); updateDependents();

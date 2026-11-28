@@ -43,14 +43,14 @@ function demo() {
       if (plan() !== 'pro') return { error: 'pro_only' };
       if (full('photos')) return out({ error: 'limit', pool: 'photos' });
       await wait(1600); spend('photos');
-      const meal = { kind: 'meal', name: 'Chicken, rice & broccoli', description: 'About 6 oz grilled chicken, 1 cup white rice and 1 cup broccoli', serving_size: '', servings_per_container: 0, calories: 640, protein_g: 52, carbs_g: 68 };
+      const meal = { kind: 'meal', name: 'Chicken, rice & broccoli', description: 'About 6 oz grilled chicken, 1 cup white rice and 1 cup broccoli', serving_size: '', servings_per_container: 0, calories: 640, protein_g: 52, carbs_g: 68, fat_g: 18 };
       return out({ result: meal, demo: true });
     },
     // Nutrition label photo, read by the cheap model. Sample answer in demo mode.
     async aiLabel() {
       if (full('labels')) return out({ error: 'limit', pool: 'labels' });
       await wait(1300); spend('labels');
-      const label = { kind: 'label', name: 'Honey almond granola', description: 'Read from the label', serving_size: '2/3 cup (55g)', servings_per_container: 6, calories: 240, protein_g: 12, carbs_g: 32 };
+      const label = { kind: 'label', name: 'Honey almond granola', description: 'Read from the label', serving_size: '2/3 cup (55g)', servings_per_container: 6, calories: 240, protein_g: 12, carbs_g: 32, fat_g: 7 };
       return out({ result: label, demo: true });
     },
     // Barcode lookup in Open Food Facts (real data, even in demo mode). Only found products count as a scan.
@@ -61,14 +61,23 @@ function demo() {
       if (!r) return out({ error: 'not_found', code });
       spend('labels'); return out({ result: r });
     },
-    async aiText({ text }) {
+    // "Fill in the blanks from the name". `known` holds the numbers the person typed; they're kept, and the
+    // rest is estimated so the calories still add up (4 kcal per gram of protein and carbs, 9 per gram of fat).
+    async aiText({ text, known = {} }) {
       if (full('labels')) return out({ error: 'limit', pool: 'labels' });
       await wait(900); spend('labels');
       const t = text.toLowerCase();
-      const table = [[/shake|whey/, 240, 33, 15], [/sandwich|sub/, 430, 32, 45], [/burrito|bowl/, 720, 48, 80], [/salad/, 380, 28, 18], [/pizza/, 570, 24, 64], [/egg/, 300, 21, 14], [/oat|oatmeal/, 310, 11, 52], [/yogurt/, 210, 20, 24], [/burger/, 680, 38, 48], [/rice/, 420, 9, 88]];
-      const hit = table.find(([re]) => re.test(t));
-      const [kcal, p, c] = hit ? hit.slice(1) : [400, 25, 40];
-      return out({ result: { name: text.trim().slice(0, 60) || 'Meal', description: 'Sample estimate', calories: kcal, protein_g: p, carbs_g: c }, demo: true });
+      const table = [[/shake|whey/, 240, 33, 15, 5], [/sandwich|sub/, 430, 32, 45, 13], [/burrito|bowl/, 720, 48, 80, 22], [/salad/, 380, 28, 18, 22], [/pizza/, 570, 24, 64, 24], [/egg/, 300, 21, 14, 18], [/oat|oatmeal/, 310, 11, 52, 7], [/yogurt/, 210, 20, 24, 3], [/burger/, 680, 38, 48, 37], [/rice/, 420, 9, 88, 3]];
+      const hit = table.find(([re]) => re.test(t)), base = hit ? hit.slice(1) : [400, 25, 40, 15];
+      const est = { kcal: base[0], p: base[1], c: base[2], f: base[3] }, v = { ...est, ...known }, E = { p: 4, c: 4, f: 9 };
+      const missing = ['p', 'c', 'f'].filter(k => known[k] == null);
+      if (known.kcal != null && missing.length) {
+        const room = Math.max(0, known.kcal - ['p', 'c', 'f'].filter(k => known[k] != null).reduce((a, k) => a + known[k] * E[k], 0));
+        const share = missing.reduce((a, k) => a + est[k] * E[k], 0) || 1;
+        missing.forEach(k => { v[k] = Math.round(room * (est[k] * E[k] / share) / E[k]); });
+      }
+      if (known.kcal == null) v.kcal = Math.round(4 * v.p + 4 * v.c + 9 * v.f);
+      return out({ result: { name: text.trim().slice(0, 60) || 'Meal', description: 'Sample estimate', calories: v.kcal, protein_g: v.p, carbs_g: v.c, fat_g: v.f }, demo: true });
     },
     // Recipe import (Pro): ingredients with nutrition for the whole batch. Counts as a meal photo.
     async aiRecipe() {
@@ -76,12 +85,12 @@ function demo() {
       if (full('photos')) return out({ error: 'limit', pool: 'photos' });
       await wait(1400); spend('photos');
       const result = { kind: 'recipe', name: 'Turkey chili', servings: 6, ingredients: [
-        { name: 'Lean ground turkey, 2 lb', calories: 1240, protein_g: 176, carbs_g: 0 },
-        { name: 'Kidney beans, 2 cans', calories: 640, protein_g: 44, carbs_g: 114 },
-        { name: 'Crushed tomatoes, 1 can', calories: 160, protein_g: 8, carbs_g: 34 },
-        { name: 'Onion and peppers', calories: 120, protein_g: 4, carbs_g: 28 },
-        { name: 'Olive oil, 2 tbsp', calories: 240, protein_g: 0, carbs_g: 0 },
-        { name: 'Spices', calories: 60, protein_g: 2, carbs_g: 10 }] };
+        { name: 'Lean ground turkey, 2 lb', calories: 1240, protein_g: 176, carbs_g: 0, fat_g: 60 },
+        { name: 'Kidney beans, 2 cans', calories: 640, protein_g: 44, carbs_g: 114, fat_g: 2 },
+        { name: 'Crushed tomatoes, 1 can', calories: 160, protein_g: 8, carbs_g: 34, fat_g: 1 },
+        { name: 'Onion and peppers', calories: 120, protein_g: 4, carbs_g: 28, fat_g: 0 },
+        { name: 'Olive oil, 2 tbsp', calories: 240, protein_g: 0, carbs_g: 0, fat_g: 27 },
+        { name: 'Spices', calories: 60, protein_g: 2, carbs_g: 10, fat_g: 1 }] };
       return out({ result, demo: true });
     },
     // "What should I order?": Free gets one try a week that doesn't count; on Pro it counts as a meal photo.
@@ -94,10 +103,10 @@ function demo() {
       const room = Math.round(Number(left && left.kcal) || 0);
       const fit = k => room <= 0 ? 'over what you have left today' : k <= room - 100 ? 'fits, with room to spare' : k <= room ? 'fits' : `about ${Math.round((k - room) / 10) * 10} over`;
       const picks = [
-        { name: 'Grilled chicken salad, dressing on the side', calories: 480, protein_g: 42, carbs_g: 22 },
-        { name: 'Turkey burger in a lettuce wrap', calories: 520, protein_g: 40, carbs_g: 14 },
-        { name: 'Salmon bowl with half rice', calories: 590, protein_g: 38, carbs_g: 48 }].map(x => ({ ...x, why: `High protein, ${fit(x.calories)}` }));
-      const avoid = { name: 'Fettuccine Alfredo', calories: 1300, protein_g: 34, carbs_g: 120, why: `Very rich, ${fit(1300)}` };
+        { name: 'Grilled chicken salad, dressing on the side', calories: 480, protein_g: 42, carbs_g: 22, fat_g: 25 },
+        { name: 'Turkey burger in a lettuce wrap', calories: 520, protein_g: 40, carbs_g: 14, fat_g: 34 },
+        { name: 'Salmon bowl with half rice', calories: 590, protein_g: 38, carbs_g: 48, fat_g: 27 }].map(x => ({ ...x, why: `High protein, ${fit(x.calories)}` }));
+      const avoid = { name: 'Fettuccine Alfredo', calories: 1300, protein_g: 34, carbs_g: 120, fat_g: 76, why: `Very rich, ${fit(1300)}` };
       return out({ result: { kind: 'menu', picks, avoid }, demo: true });
     },
     async push() { return { ok: true }; },
@@ -144,7 +153,7 @@ function live(cfg) {
     },
     usage: () => call({ action: 'usage' }),
     aiPhoto: ({ image, mediaType, note }) => call({ action: 'photo', image, media_type: mediaType, note: note || '' }),
-    aiText: ({ text }) => call({ action: 'text', text }),
+    aiText: ({ text, known }) => call({ action: 'text', text, known: known || {} }),
     aiLabel: ({ image, mediaType }) => call({ action: 'label', image, media_type: mediaType }),
     barcode: ({ code }) => call({ action: 'barcode', code }),
     aiRecipe: ({ image, mediaType, text }) => call({ action: 'recipe', image, media_type: mediaType, text: text || '' }),

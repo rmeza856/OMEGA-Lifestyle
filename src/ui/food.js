@@ -5,6 +5,7 @@ import { ic } from '../lib/icons.js';
 import { fmt, esc, uid, todayKey, fromKey, dayLabel, longDay, timeLabel, weekStart, addDays, MO, frac, num } from '../lib/util.js';
 import { isPro, limits, labelsLeft, photosLeft, applyUsage } from '../services/plan.js';
 import { findBarcode } from '../services/barcode.js';
+import { completeMacros, filledNote } from '../services/macros.js';
 import { adSlot } from '../services/ads.js';
 import { prepImage } from '../services/image.js';
 import { app } from '../services/app.js';
@@ -73,7 +74,7 @@ function entryRow(e, isNew) {
   const thumb = sel ? `<span class="thumb sel-ck${on ? ' on' : ''}">${ic('check', 18, 3)}</span>` : `<span class="thumb">${e.thumb ? `<img src="${e.thumb}" alt="">` : ic(e.src === 'recent' ? 'recent' : e.src === 'meal' ? 'list' : 'pencil', 18)}</span>`;
   return `<li><button class="entry${isNew ? ' row-in' : ''}${on ? ' picked' : ''}" data-act="${sel ? 'sel-toggle' : 'entry'}" data-id="${e.id}"${sel ? ` role="checkbox" aria-checked="${on}"` : ''}>${thumb}
   <span class="entry-main"><b>${esc(e.name)}</b><small>${timeLabel(e.ts)} · ${ic(i, 12, 2.2)}${l}${e.note ? ` · ${esc(e.note)}` : ''}</small></span>
-  <span class="entry-nums"><b>${fmt(e.kcal)}</b><small>${fmt(e.p)} P · ${fmt(e.c)} C</small></span></button></li>`;
+  <span class="entry-nums"><b>${fmt(e.kcal)}</b><small>${fmt(e.p)} P · ${fmt(e.c)} C · ${fmt(e.f || 0)} F</small></span></button></li>`;
 }
 // The three ways to add food. Labels (and barcodes) use the cheap scan; meal photos are Pro.
 function addButtons() {
@@ -103,7 +104,7 @@ function foodToday() {
         <svg class="ring" viewBox="0 0 160 160" width="152" height="152" aria-hidden="true"><circle class="ring-track" cx="80" cy="80" r="68"/><circle class="ring-fill" data-ring cx="80" cy="80" r="68" transform="rotate(-90 80 80)" stroke-dasharray="${RING_C.toFixed(2)}" style="stroke-dashoffset:${(RING_C * (1 - pk)).toFixed(2)}"/></svg>
         <div class="ring-center"><b class="ring-num" data-k="kcal">${fmt(t.kcal)}</b><span>of ${fmt(targetOf(g))} kcal</span></div>
       </div>
-      <div class="macros">${macroRow('Protein', 'p', t.p, g.protein)}${macroRow('Carbs', 'c', t.c, g.carbs)}</div>
+      <div class="macros m3">${macroRow('Protein', 'p', t.p, g.protein)}${macroRow('Carbs', 'c', t.c, g.carbs)}${macroRow('Fat', 'f', t.f, g.fat)}</div>
     </div>
     <div class="hero-status" data-k="status">${todayLine(t)}</div>
   </section>
@@ -132,16 +133,16 @@ function foodLog() {
   const logged = pips.filter(p => p.s !== 'none'), n = logged.length || 1;
   const avg = f => logged.reduce((a, p) => a + p.t[f], 0) / n;
   const row = k => { const t = totalsOn(k), s = foodStatus(t);
-    return `<div class="log-row"><span class="log-day"><b>${dayLabel(fromKey(k))}</b>${s.hit ? '' : `<small>${s.reason}</small>`}</span><span class="num">${fmt(t.kcal)}</span><span class="num">${fmt(t.p)}</span><span class="num">${fmt(t.c)}</span><span class="st ${s.hit ? 'hit' : 'miss'}" role="img" aria-label="${s.hit ? 'Hit' : 'Missed'}">${ic(s.hit ? 'check' : 'minus', 12, 3.2)}</span></div>`; };
+    return `<div class="log-row"><span class="log-day"><b>${dayLabel(fromKey(k))}</b>${s.hit ? '' : `<small>${s.reason}</small>`}</span><span class="num">${fmt(t.kcal)}</span><span class="num">${fmt(t.p)}</span><span class="num">${fmt(t.c)}</span><span class="num">${fmt(t.f)}</span><span class="st ${s.hit ? 'hit' : 'miss'}" role="img" aria-label="${s.hit ? 'Hit' : 'Missed'}">${ic(s.hit ? 'check' : 'minus', 12, 3.2)}</span></div>`; };
   let html = '', wk = '';
   for (const k of visible) { const w = weekLabel(k); if (w !== wk) { html += `<div class="log-wk">${w}</div>`; wk = w; } html += row(k); }
   return `<section class="card log-sum">
     <div class="ls-top"><span class="ls-title">Last 7 days</span><span class="ls-hits">${pips.filter(p => p.s === 'hit').length} of 7 days hit</span></div>
     <div class="ls-pips">${pips.map(p => `<span class="lp ${p.s === 'none' ? '' : p.s}"><i></i><small>${'SMTWTFS'[fromKey(p.k).getDay()]}</small></span>`).join('')}</div>
-    <div class="ls-grid"><div><b>${fmt(avg('kcal'))}</b><small>avg kcal</small></div><div><b>${fmt(avg('p'))} g</b><small>avg protein</small></div><div><b>${fmt(avg('c'))} g</b><small>avg carbs</small></div></div>
+    <div class="ls-grid ls4"><div><b>${fmt(avg('kcal'))}</b><small>avg kcal</small></div><div><b>${fmt(avg('p'))} g</b><small>avg protein</small></div><div><b>${fmt(avg('c'))} g</b><small>avg carbs</small></div><div><b>${fmt(avg('f'))} g</b><small>avg fat</small></div></div>
   </section>
   ${adSlot('food-log')}
-  <div class="log"><div class="log-hd"><span>Day</span><span>kcal</span><span>Protein</span><span>Carbs</span><span></span></div>${html}</div>
+  <div class="log"><div class="log-hd"><span>Day</span><span>kcal</span><span>Prot</span><span>Carbs</span><span>Fat</span><span></span></div>${html}</div>
   ${hidden ? `<div class="lock-row">${ic('lock', 20, 2)}<div><b>${hidden} older ${hidden === 1 ? 'day' : 'days'}</b><span>Your full history is part of OMEGA Pro.</span></div><button class="btn btn-quiet" style="height:38px" data-act="open-pro" data-reason="history">See Pro</button></div>` : ''}`;
 }
 
@@ -153,8 +154,8 @@ function updateToday(newEntry) {
   pg.scrollTo({ top: 0, behavior: 'smooth' });
   const k = todayKey(), t = totalsOn(k), g = S.settings, target = targetOf(g) || 1, hit = foodStatus(t).hit;
   const ring = pg.querySelector('[data-ring]'); if (ring) ring.style.strokeDashoffset = (RING_C * (1 - Math.min(1, t.kcal / target))).toFixed(2);
-  [['p', g.protein], ['c', g.carbs]].forEach(([key, goal]) => { const b = pg.querySelector(`[data-bar="${key}"]`); if (b && goal) b.style.width = (Math.min(1, t[key] / goal) * 100).toFixed(1) + '%'; });
-  countTo(pg.querySelector('[data-k="kcal"]'), t.kcal); countTo(pg.querySelector('[data-k="p"]'), t.p); countTo(pg.querySelector('[data-k="c"]'), t.c);
+  [['p', g.protein], ['c', g.carbs], ['f', g.fat]].forEach(([key, goal]) => { const b = pg.querySelector(`[data-bar="${key}"]`); if (b && goal) b.style.width = (Math.min(1, t[key] / goal) * 100).toFixed(1) + '%'; });
+  countTo(pg.querySelector('[data-k="kcal"]'), t.kcal); countTo(pg.querySelector('[data-k="p"]'), t.p); countTo(pg.querySelector('[data-k="c"]'), t.c); countTo(pg.querySelector('[data-k="f"]'), t.f);
   pg.querySelector('[data-k="status"]').innerHTML = todayLine(t);
   const wasHit = pg.querySelector('.hero').classList.contains('is-hit');
   pg.querySelector('.hero').classList.toggle('is-hit', hit);
@@ -219,13 +220,14 @@ function mealBody(a) {
     <div class="nf-row nf-cal"><span>Calories</span><span class="nf-ctl">${stepBtn('kcal', -10)}<b data-nf="kcal">${fmt(v.kcal)}</b>${stepBtn('kcal', 10)}</span></div>
     <div class="nf-row"><span>Protein</span><span class="nf-ctl">${stepBtn('p', -1)}<b data-nf="p">${fmt(v.p)} g</b>${stepBtn('p', 1)}</span></div>
     <div class="nf-row"><span>Carbs</span><span class="nf-ctl">${stepBtn('c', -1)}<b data-nf="c">${fmt(v.c)} g</b>${stepBtn('c', 1)}</span></div>
+    <div class="nf-row"><span>Fat</span><span class="nf-ctl">${stepBtn('f', -1)}<b data-nf="f">${fmt(v.f)} g</b>${stepBtn('f', 1)}</span></div>
     <p class="nf-foot">Portions are judged from the photo. Adjust anything that looks off.</p></div>
   <div class="ai-note"><input id="ai-note" autocomplete="off" placeholder="Add a detail, e.g. 8 oz salmon" aria-label="Add a detail" value="${esc(a.note || '')}"><button class="lh-btn" data-act="recheck">Re-check</button></div>
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 function labelBody(a) {
   const s = a.serv, r = a.res, unit = s > 1 ? 'servings' : 'serving';
-  const t = { kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s };
+  const t = { kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s, f: (r.fat_g || 0) * s };
   return `<div class="ai-seen"><b>${esc(r.name)}</b><span>${r.source === 'barcode' ? 'From the barcode.' : 'Read from the label.'}${r.serving_size ? ` 1 serving is ${esc(r.serving_size)}.` : ''}${r.servings_per_container ? ` ${fmt(r.servings_per_container)} per container.` : ''}</span></div>
   <div class="ask"><p class="ask-q">How many servings did you have?</p>
     <div class="serv"><button class="nf-step" data-act="serv-step" data-d="-0.5" aria-label="Fewer servings">${ic('minus', 16, 2.6)}</button><div class="serv-n"><b>${frac(s)}</b><small>${unit}</small></div><button class="nf-step" data-act="serv-step" data-d="0.5" aria-label="More servings">${ic('plus', 16, 2.6)}</button></div>
@@ -235,7 +237,8 @@ function labelBody(a) {
     <div class="nf-row nf-cal"><span>Calories</span><b>${fmt(t.kcal)}</b></div>
     <div class="nf-row"><span>Protein</span><b>${fmt(t.p)} g</b></div>
     <div class="nf-row"><span>Carbs</span><b>${fmt(t.c)} g</b></div>
-    <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs${r.source === 'barcode' ? '<br>Data from Open Food Facts. Check it against the package.' : ''}</p></div>
+    <div class="nf-row"><span>Fat</span><b>${fmt(t.f)} g</b></div>
+    <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs · ${fmt(r.fat_g || 0)} g fat${r.source === 'barcode' ? '<br>Data from Open Food Facts. Check it against the package.' : ''}</p></div>
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
@@ -279,7 +282,7 @@ async function runPhoto() {
     ? { phase: 'error', errAct: 'as-meal', errTitle: 'This looks like a meal', err: 'There’s no nutrition label in this photo. Estimate it as a meal instead? That uses a meal photo.' }
     : { phase: 'error', errAct: 'pro', errTitle: 'This looks like a meal', err: 'Scan a label reads nutrition labels and barcodes. AI meal photos are part of Pro.' });
   else if (res.kind === 'not_food' || res.kind === 'other') Object.assign(a, { phase: 'error', errAct: '', errTitle: a.mode === 'label' ? 'No label or barcode found' : 'No food found', err: a.mode === 'label' ? 'Get the Nutrition Facts panel or the barcode close and in focus, then try again.' : 'I couldn’t find food or a nutrition label in that photo. Try another photo, or type it in.' });
-  else Object.assign(a, { phase: 'result', res, demo: !!r.demo, portion: 1, serv: 1, vals: { kcal: res.calories, p: res.protein_g, c: res.carbs_g } });
+  else Object.assign(a, { phase: 'result', res, demo: !!r.demo, portion: 1, serv: 1, vals: { kcal: res.calories, p: res.protein_g, c: res.carbs_g, f: res.fat_g || 0 } });
   if (sheetEl().dataset.kind === 'photo') { renderSheet(); }
   refreshScanNote();
 }
@@ -320,10 +323,10 @@ ACT.recheck = () => {
 };
 ACT.portion = b => {
   const a = S.ai, x = Number(b.dataset.v); a.portion = x;
-  a.vals = { kcal: Math.round(a.res.calories * x / 10) * 10, p: Math.round(a.res.protein_g * x), c: Math.round(a.res.carbs_g * x) };
+  a.vals = { kcal: Math.round(a.res.calories * x / 10) * 10, p: Math.round(a.res.protein_g * x), c: Math.round(a.res.carbs_g * x), f: Math.round((a.res.fat_g || 0) * x) };
   const sh = sheetEl();
   sh.querySelectorAll('[data-act="portion"]').forEach(c => c.classList.toggle('on', c === b));
-  sh.querySelector('[data-nf="kcal"]').textContent = fmt(a.vals.kcal); sh.querySelector('[data-nf="p"]').textContent = `${fmt(a.vals.p)} g`; sh.querySelector('[data-nf="c"]').textContent = `${fmt(a.vals.c)} g`;
+  sh.querySelector('[data-nf="kcal"]').textContent = fmt(a.vals.kcal); sh.querySelector('[data-nf="p"]').textContent = `${fmt(a.vals.p)} g`; sh.querySelector('[data-nf="c"]').textContent = `${fmt(a.vals.c)} g`; sh.querySelector('[data-nf="f"]').textContent = `${fmt(a.vals.f)} g`;
 };
 ACT.nf = b => {
   const a = S.ai, k = b.dataset.k; a.vals[k] = Math.max(0, a.vals[k] + Number(b.dataset.d));
@@ -331,8 +334,8 @@ ACT.nf = b => {
 };
 ACT.serv = b => { S.ai.serv = Number(b.dataset.v); renderSheet(); };
 ACT['serv-step'] = b => { S.ai.serv = Math.min(12, Math.max(0.5, S.ai.serv + Number(b.dataset.d))); renderSheet(); };
-ACT['add-ai'] = () => { const a = S.ai; if (a.forMeal) { addToDraft({ name: a.res.name, kcal: a.vals.kcal, p: a.vals.p, c: a.vals.c }); return; } addEntry({ name: a.res.name, kcal: Math.round(a.vals.kcal), p: Math.round(a.vals.p), c: Math.round(a.vals.c), src: 'photo', thumb: a.thumb, note: a.portion !== 1 ? `${frac(a.portion)} portion` : '' }); };
-ACT['add-label'] = () => { const a = S.ai, s = a.serv, r = a.res; if (a.forMeal) { addToDraft({ name: `${r.name}${s !== 1 ? `, ${frac(s)} servings` : ''}`, kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s }); return; } addEntry({ name: r.name, kcal: Math.round(r.calories * s), p: Math.round(r.protein_g * s), c: Math.round(r.carbs_g * s), src: 'label', thumb: a.thumb, note: `${frac(s)} ${s > 1 ? 'servings' : 'serving'}` }); };
+ACT['add-ai'] = () => { const a = S.ai; if (a.forMeal) { addToDraft({ name: a.res.name, kcal: a.vals.kcal, p: a.vals.p, c: a.vals.c, f: a.vals.f }); return; } addEntry({ name: a.res.name, kcal: Math.round(a.vals.kcal), p: Math.round(a.vals.p), c: Math.round(a.vals.c), f: Math.round(a.vals.f), src: 'photo', thumb: a.thumb, note: a.portion !== 1 ? `${frac(a.portion)} portion` : '' }); };
+ACT['add-label'] = () => { const a = S.ai, s = a.serv, r = a.res; if (a.forMeal) { addToDraft({ name: `${r.name}${s !== 1 ? `, ${frac(s)} servings` : ''}`, kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s, f: (r.fat_g || 0) * s }); return; } addEntry({ name: r.name, kcal: Math.round(r.calories * s), p: Math.round(r.protein_g * s), c: Math.round(r.carbs_g * s), f: Math.round((r.fat_g || 0) * s), src: 'label', thumb: a.thumb, note: `${frac(s)} ${s > 1 ? 'servings' : 'serving'}` }); };
 
 // ----- type it in -----
 SH.manual = () => {
@@ -340,33 +343,57 @@ SH.manual = () => {
   return `<div class="grabber"></div><div class="sh-head"><h2>Add food</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   ${myMealsHtml()}
   <div class="field-block" style="margin:0"><label class="f-label" for="m-name">What did you eat?</label><input class="f-input" id="m-name" autocomplete="off" placeholder="e.g. Turkey sandwich" value="${esc(m.name || '')}"></div>
-  <div class="m-grid"><label class="m-f"><span>Calories</span><input id="m-kcal" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.kcal ?? ''}"></label><label class="m-f"><span>Protein g</span><input id="m-p" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.p ?? ''}"></label><label class="m-f"><span>Carbs g</span><input id="m-c" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.c ?? ''}"></label></div>
-  <button class="btn btn-ghost" data-act="m-estimate">${ic('sparkles', 17, 2.2)}Fill in the numbers from the name</button>
-  <p class="msg" data-k="m-msg">${isPro() ? '' : `Uses 1 of your label scans (${labelsLeft()} left today).`}</p>
+  ${macroBoxes('m')}
+  <button class="btn btn-ghost" data-act="m-estimate">${ic('sparkles', 17, 2.2)}Fill in the blanks from the name</button>
+  <p class="msg" data-k="m-msg">${fillHint()}</p>
   ${rec.length ? `<div class="list-head sh-lh"><span>Recent</span><span>Tap to add</span></div>
-  <ul class="recents">${rec.map((r, i) => `<li><button data-act="recent" data-i="${i}"><span><b>${esc(r.name)}</b><small>${fmt(r.kcal)} kcal · ${fmt(r.p)} P · ${fmt(r.c)} C</small></span>${ic('plus', 18, 2.4)}</button></li>`).join('')}</ul>` : ''}
+  <ul class="recents">${rec.map((r, i) => `<li><button data-act="recent" data-i="${i}"><span><b>${esc(r.name)}</b><small>${fmt(r.kcal)} kcal · ${fmt(r.p)} P · ${fmt(r.c)} C · ${fmt(r.f || 0)} F</small></span>${ic('plus', 18, 2.4)}</button></li>`).join('')}</ul>` : ''}
   <button class="btn btn-accent wide" data-act="add-manual">Add to today</button>`;
 };
 ACT.manual = () => { S.manual = null; closeSheet(); setTimeout(() => openSheet('manual'), S.ai ? 300 : 0); };
-ACT.recent = b => { const r = recents()[Number(b.dataset.i)]; if (r) addEntry({ name: r.name, kcal: r.kcal, p: r.p, c: r.c, src: 'recent', thumb: r.thumb || null }); };
-ACT['m-estimate'] = async b => {
-  const sh = sheetEl(), name = sh.querySelector('#m-name'), msg = sh.querySelector('[data-k="m-msg"]');
-  if (!name.value.trim()) { msg.className = 'msg bad'; msg.textContent = 'Type what you ate first, like “turkey sandwich”.'; name.focus(); return; }
-  if (labelsLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
-  const fields = sh.querySelectorAll('.m-f'); fields.forEach(f => f.classList.add('busy')); b.disabled = true;
-  const r = await app.B.aiText({ text: name.value.trim() });
-  fields.forEach(f => f.classList.remove('busy')); b.disabled = false;
-  applyUsage(r);
-  if (r && r.error === 'limit') { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
-  if (!r || r.error || !r.result) { msg.className = 'msg bad'; msg.textContent = aiFail(r)[1]; return; }
-  sh.querySelector('#m-kcal').value = Math.round(r.result.calories); sh.querySelector('#m-p').value = Math.round(r.result.protein_g); sh.querySelector('#m-c').value = Math.round(r.result.carbs_g);
-  msg.className = 'msg ok'; msg.textContent = r.demo ? 'Sample estimate (demo mode). Adjust if needed.' : 'Estimated. Adjust anything that looks off.';
+ACT.recent = b => { const r = recents()[Number(b.dataset.i)]; if (r) addEntry({ name: r.name, kcal: r.kcal, p: r.p, c: r.c, f: r.f || 0, src: 'recent', thumb: r.thumb || null }); };
+// Calories, protein, carbs and fat boxes. A blank box is filled in (see services/macros.js).
+export function macroBoxes(pre, v = {}) {
+  const box = (k, label) => `<label class="m-f"><span>${label}</span><input id="${pre}-${k}" inputmode="numeric" autocomplete="off" placeholder="–" value="${v[k] ?? ''}"></label>`;
+  return `<div class="m-grid m4">${box('kcal', 'Calories')}${box('p', 'Protein g')}${box('c', 'Carbs g')}${box('fat', 'Fat g')}</div>`;
+}
+export const fillHint = () => `Leave a box blank and it’s filled in: one blank from the other numbers, more from the name${isPro() ? '' : ` (1 label scan, ${labelsLeft()} left today)`}.`;
+export function readBoxes(root, pre) {
+  const read = id => { const el = root.querySelector(`#${pre}-${id}`), t = el ? el.value.trim() : ''; const n = num(t, NaN); return t === '' || !Number.isFinite(n) ? null : Math.max(0, n); };
+  return { kcal: read('kcal'), p: read('p'), c: read('c'), f: read('fat') };
+}
+export function writeBoxes(root, pre, v) { [['kcal', 'kcal'], ['p', 'p'], ['c', 'c'], ['f', 'fat']].forEach(([k, id]) => { const el = root.querySelector(`#${pre}-${id}`); if (el) el.value = Math.round(v[k]); }); }
+// Runs the fill-in for a sheet's boxes. Returns the completed numbers, or null if nothing could be added.
+export async function fillBoxes(root, pre, name, msgEl) {
+  const vals = readBoxes(root, pre), blanks = Object.values(vals).filter(v => v == null).length;
+  if (blanks === 4 && !name) { msgEl.className = 'msg bad'; msgEl.textContent = 'Type what you ate or some numbers first.'; root.querySelector(`#${pre}-kcal`).focus(); return null; }
+  const fields = root.querySelectorAll('.m-f'); fields.forEach(f => f.classList.add('busy'));
+  const res = await completeMacros(vals, name);
+  fields.forEach(f => f.classList.remove('busy'));
+  if (res.how === 'failed') { msgEl.className = 'msg bad'; msgEl.textContent = aiFail({ error: res.error })[1]; return null; }
+  if (res.how === 'noname' && vals.kcal == null) { msgEl.className = 'msg bad'; msgEl.textContent = 'Add the calories, or the food’s name so it can be estimated.'; return null; }
+  writeBoxes(root, pre, res.vals);
+  res.note = res.how === 'noscans' ? 'No label scans left today, so the blank boxes are 0.' : res.how === 'noname' ? 'Blank boxes are 0. Add the food’s name to have them estimated.' : filledNote(res);
   refreshScanNote();
+  return res;
+}
+ACT['m-estimate'] = async b => {
+  const sh = sheetEl(), name = sh.querySelector('#m-name').value.trim(), msg = sh.querySelector('[data-k="m-msg"]');
+  const vals = readBoxes(sh, 'm');
+  if (!Object.values(vals).some(v => v == null)) { msg.className = 'msg'; msg.textContent = 'All four are filled in. Clear a box to have it filled in again.'; return; }
+  if (!name && Object.values(vals).filter(v => v == null).length > 1) { msg.className = 'msg bad'; msg.textContent = 'Type what you ate first, like “turkey sandwich”.'; sh.querySelector('#m-name').focus(); return; }
+  b.disabled = true; const res = await fillBoxes(sh, 'm', name, msg); b.disabled = false;
+  if (res) { msg.className = res.how === 'noscans' ? 'msg bad' : 'msg ok'; msg.textContent = res.note || 'Filled in. Adjust anything that looks off.'; }
 };
-ACT['add-manual'] = () => {
-  const sh = sheetEl(), q = s => sh.querySelector(s), kcal = Math.round(num(q('#m-kcal').value, NaN));
-  if (!(kcal >= 0) || q('#m-kcal').value.trim() === '') { const f = q('.m-f'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); q('#m-kcal').focus(); return; }
-  addEntry({ name: q('#m-name').value.trim() || 'Quick add', kcal, p: Math.round(num(q('#m-p').value)), c: Math.round(num(q('#m-c').value)), src: 'typed', thumb: null });
+ACT['add-manual'] = async b => {
+  const sh = sheetEl(), name = sh.querySelector('#m-name').value.trim(), msg = sh.querySelector('[data-k="m-msg"]');
+  if (b) b.disabled = true;
+  const res = await fillBoxes(sh, 'm', name, msg);
+  if (b) b.disabled = false;
+  if (!res) { const f = sh.querySelector('.m-f'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); return; }
+  const v = res.vals;
+  await addEntry({ name: name || 'Quick add', kcal: v.kcal, p: v.p, c: v.c, f: v.f, src: res.how === 'ai' ? 'ai' : 'typed', thumb: null });
+  if (res.note) setTimeout(() => (res.how === 'noscans' || res.how === 'noname' ? toast(`${ic('info', 16, 2.2)}${res.note}`) : okToast(res.note)), 450);
 };
 
 // ----- edit or delete an entry -----
@@ -374,16 +401,20 @@ SH.entry = () => {
   const e = S.entries.find(x => x.id === S.ui.editEntry); if (!e) return '';
   return `<div class="grabber"></div><div class="sh-head"><h2>Edit food</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="field-block" style="margin:0"><label class="f-label" for="e-name">Name</label><input class="f-input" id="e-name" autocomplete="off" value="${esc(e.name)}"></div>
-  <div class="m-grid"><label class="m-f"><span>Calories</span><input id="e-kcal" inputmode="numeric" value="${e.kcal}"></label><label class="m-f"><span>Protein g</span><input id="e-p" inputmode="numeric" value="${e.p}"></label><label class="m-f"><span>Carbs g</span><input id="e-c" inputmode="numeric" value="${e.c}"></label></div>
-  ${e.items && e.items.length ? `<div class="list-head sh-lh"><span>What's inside</span><span>${e.note ? esc(e.note) : ''}</span></div><ul class="ml-list">${e.items.map(x => `<li><span class="ml-n"><b>${esc(x.name)}</b><small>${fmt(x.p)} P · ${fmt(x.c)} C</small></span><span class="ml-k">${fmt(x.kcal)}</span></li>`).join('')}</ul>` : ''}
+  ${macroBoxes('e', { kcal: e.kcal, p: e.p, c: e.c, fat: e.f })}
+  <p class="msg" data-k="e-msg">${e.f == null ? 'Fat is new. Leave it blank and it’s worked out from the other numbers.' : ''}</p>
+  ${e.items && e.items.length ? `<div class="list-head sh-lh"><span>What's inside</span><span>${e.note ? esc(e.note) : ''}</span></div><ul class="ml-list">${e.items.map(x => `<li><span class="ml-n"><b>${esc(x.name)}</b><small>${fmt(x.p)} P · ${fmt(x.c)} C · ${fmt(x.f || 0)} F</small></span><span class="ml-k">${fmt(x.kcal)}</span></li>`).join('')}</ul>` : ''}
   <p class="note">${dayLabel(fromKey(e.date))} at ${timeLabel(e.ts)}</p>
   <div class="row2"><button class="btn btn-quiet" data-act="entry-delete">${ic('trash', 17)}Delete</button><button class="btn btn-accent" data-act="entry-save">Save</button></div>`;
 };
 ACT.entry = b => { S.ui.editEntry = b.dataset.id; openSheet('entry'); };
-ACT['entry-save'] = async () => {
+ACT['entry-save'] = async b => {
   const e = S.entries.find(x => x.id === S.ui.editEntry), sh = sheetEl(); if (!e) return;
-  await upsert('entry', { ...e, name: sh.querySelector('#e-name').value.trim() || e.name, kcal: Math.round(num(sh.querySelector('#e-kcal').value, e.kcal)), p: Math.round(num(sh.querySelector('#e-p').value, e.p)), c: Math.round(num(sh.querySelector('#e-c').value, e.c)) });
-  closeSheet(); refreshFood(); okToast('Saved');
+  const name = sh.querySelector('#e-name').value.trim() || e.name;
+  b.disabled = true; const res = await fillBoxes(sh, 'e', name, sh.querySelector('[data-k="e-msg"]')); b.disabled = false;
+  if (!res) return;
+  await upsert('entry', { ...e, name, kcal: res.vals.kcal, p: res.vals.p, c: res.vals.c, f: res.vals.f });
+  closeSheet(); refreshFood(); okToast(res.note && res.how !== 'noscans' && res.how !== 'noname' ? `Saved · ${res.note.toLowerCase()}` : 'Saved');
 };
 ACT['entry-delete'] = async () => { await remove('entry', S.ui.editEntry); closeSheet(); refreshFood(); okToast('Deleted'); };
 function refreshFood() { const pg = cur(); if (pg && pg.dataset.screen === 'food') { const y = pg.scrollTop; pg.querySelector('.food-body').innerHTML = S.ui.foodView === 'log' ? foodLog() : foodToday(); pg.scrollTop = y; } }

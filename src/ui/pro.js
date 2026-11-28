@@ -9,7 +9,7 @@ import { kvSet } from '../data/db.js';
 const REASONS = {
   limit: `You’ve used today’s ${LIMITS.free.labelScans} free label and barcode scans. They reset at midnight.`,
   scans: `Free comes with ${LIMITS.free.labelScans} label or barcode scans a day. Pro has ${LIMITS.pro.labelScans}, plus AI meal photos.`,
-  mealphoto: 'AI meal photos are part of Pro. Snap your plate and the most accurate AI estimates calories, protein and carbs, then you pick how much you ate.',
+  mealphoto: 'AI meal photos are part of Pro. Snap your plate and the most accurate AI estimates calories, protein, carbs and fat, then you pick how much you ate.',
   history: 'Free keeps the last 7 days of food and this month’s calendar.',
   workouts: 'Free holds up to 3 saved workouts.',
   sports: 'Free tracks Food plus 2 sports. Pro tracks as many as you like, and you can change them any time.',

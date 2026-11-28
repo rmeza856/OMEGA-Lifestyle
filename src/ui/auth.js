@@ -46,7 +46,8 @@ R.onboard = () => {
       <label class="ob-f"><span>Protein g</span><input id="ob-p" inputmode="numeric" value="${g.protein}"></label>
       <label class="ob-f"><span>Cut kcal</span><input id="ob-cut" data-in="ob-touch" inputmode="numeric" value="${g.cut}"></label>
       <label class="ob-f"><span>Bulk kcal</span><input id="ob-bulk" data-in="ob-touch" inputmode="numeric" value="${g.bulk}"></label>
-      <label class="ob-f" style="grid-column:1/-1"><span>Carbs g (optional)</span><input id="ob-c" inputmode="numeric" placeholder="No carb goal" value="${g.carbs ?? ''}"></label>
+      <label class="ob-f"><span>Carbs g (optional)</span><input id="ob-c" inputmode="numeric" placeholder="None" value="${g.carbs ?? ''}"></label>
+      <label class="ob-f"><span>Fat g (optional)</span><input id="ob-f" inputmode="numeric" placeholder="None" value="${g.fat ?? ''}"></label>
     </div>
     <div><p class="f-label" style="margin-bottom:8px">Right now I’m…</p><div class="modes" role="radiogroup" aria-label="Goal">${[['maint', 'Maintaining'], ['cut', 'Cutting'], ['bulk', 'Bulking']].map(([m, l]) => `<button role="radio" aria-checked="${g.mode === m}" class="${g.mode === m ? 'on' : ''}" data-act="ob-mode" data-m="${m}">${l}</button>`).join('')}</div></div>
     <button class="btn btn-accent wide" data-act="ob-done">Start using OMEGA</button>
@@ -65,7 +66,7 @@ ACT['ob-done'] = async () => {
   const p = cur(), v = id => p.querySelector(id).value.trim();
   const maint = Math.round(num(v('#ob-maint'), DEFAULT_SETTINGS.maint));
   const mode = (p.querySelector('.modes .on') || {}).dataset?.m || 'maint';
-  await saveSettings({ maint, cut: Math.round(num(v('#ob-cut'), maint - 500)), bulk: Math.round(num(v('#ob-bulk'), maint + 300)), protein: Math.round(num(v('#ob-p'), DEFAULT_SETTINGS.protein)), carbs: v('#ob-c') ? Math.round(num(v('#ob-c'))) : null, mode, onboarded: true });
+  await saveSettings({ maint, cut: Math.round(num(v('#ob-cut'), maint - 500)), bulk: Math.round(num(v('#ob-bulk'), maint + 300)), protein: Math.round(num(v('#ob-p'), DEFAULT_SETTINGS.protein)), carbs: v('#ob-c') ? Math.round(num(v('#ob-c'))) : null, fat: v('#ob-f') ? Math.round(num(v('#ob-f'))) : null, mode, onboarded: true });
   touched = { cut: false, bulk: false };
   show('food', 'enter');
   setTimeout(() => okToast(`Goals saved · ${fmt(mode === 'cut' ? S.settings.cut : mode === 'bulk' ? S.settings.bulk : maint)} kcal a day`), 500);

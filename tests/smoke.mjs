@@ -102,6 +102,8 @@ await sheetTap('[data-act="close-sheet"]'); await wait(500);
 await tap('[data-act="manual"]'); await wait(600);
 await p.fill('#m-name', 'Protein shake'); await p.fill('#m-kcal', '240'); await p.fill('#m-p', '33'); await p.fill('#m-c', '15');
 await sheetTap('[data-act="add-manual"]'); await wait(1300);
+ok('one blank box is worked out (fat)', (await text('#app .page.current .entry-nums small')).includes('15 C · 5 F'));
+ok('today shows protein, carbs and fat', (await p.$$('#app .page.current .macros .macro')).length === 3);
 await tap('[data-act="manual"]'); await wait(600);
 ok('recents list shows earlier food', (await p.$$('#app .sheet .recents li')).length >= 2);
 await sheetTap('[data-act="recent"][data-i="0"]'); await wait(1300);
@@ -329,6 +331,13 @@ ok('half portion halves calories', (await text('#app .sheet [data-nf="kcal"]')) 
 await shot('04-meal');
 await sheetTap('[data-act="add-ai"]'); await wait(1600);
 ok('meal photo logged', (await text('#app .page.current .entry-main b')) === 'Chicken, rice & broccoli');
+// two blank boxes: carbs and fat estimated from the name, keeping the typed calories and protein
+await tap('[data-act="manual"]'); await wait(600);
+await p.fill('#m-name', 'Turkey sandwich low calorie bread'); await p.fill('#m-kcal', '500'); await p.fill('#m-p', '30');
+await shot('04b-type-it-in');
+await sheetTap('[data-act="add-manual"]'); await wait(1800);
+ok('carbs and fat estimated from the name', (await text('#app .page.current .entry-nums small')) === '30 P · 58 C · 17 F' && (await text('#app .page.current .entry-nums b')) === '500');
+await shot('04c-filled');
 await p.click('#app .tab[data-tab="settings"]'); await wait(700);
 
 // --- Pro: any number of sports, plus custom sports ---

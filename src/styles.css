@@ -808,3 +808,13 @@ body[data-look="gold"] { background: #0E0C08; }
 .screen .act:first-child { background: var(--accent); color: var(--on-accent); }
 .screen .act:active { transform: scale(.96); }
 .screen .act .pro-tag { position: absolute; top: 6px; right: 6px; height: 17px; padding: 0 5px; font-size: 9px; }
+
+/* ----- fat: a third macro bar, four number boxes, an extra log column ----- */
+.screen .macros.m3 { gap: 12px; }
+.screen .macros.m3 .macro-top { margin-bottom: 6px; }
+.screen .macros.m3 .macro-val b { font-size: 19px; }
+.screen .m-grid.m4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.screen .log-hd, .screen .log-row { grid-template-columns: minmax(0, 1fr) 44px 38px 40px 32px 24px; gap: 5px; }
+.screen .ls-grid.ls4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.screen .ls-grid.ls4 b { font-size: 19px; }
+.screen .dc-mac { flex-wrap: wrap; }
