@@ -8,6 +8,8 @@ import { fmt, esc, num, todayKey } from '../lib/util.js';
 import { isPro, limits } from '../services/plan.js';
 import { app } from '../services/app.js';
 import { goalMenu } from './food.js';
+import { tracked, sportOf, goalOf, setGoal, sportByGoalKey } from '../data/sports.js';
+import { sportRows, sportsNote } from './train.js';
 
 const field = (k, val, unit, ph = '') => `<span class="sg-field"><input class="sg-input" data-change="set-num" data-k="${k}" inputmode="numeric" autocomplete="off" value="${val ?? ''}" placeholder="${ph}" aria-label="${k}"><span class="sg-unit">${unit}</span></span>`;
 const diff = (a, b) => { const d = a - b; return d === 0 ? 'Same as maintenance' : `${fmt(Math.abs(d))} ${d < 0 ? 'below' : 'above'} maintenance`; };
@@ -15,12 +17,16 @@ const kRule = g => g.mode === 'cut' ? `At or under ${fmt(targetOf(g))}` : g.mode
 
 R.settings = () => {
   const g = S.settings, day = g.look === 'day', demo = app.B && app.B.mode === 'demo';
-  const step = (k, label, c) => `<div class="sg-row"><span><i class="dot ${c} on"></i>${label}</span><span class="stepper"><button data-act="step" data-k="${k}" data-d="-1" aria-label="Fewer">${ic('minus', 14, 2.6)}</button><b data-k="g-${k}">${g[k]}</b>× a week<button data-act="step" data-k="${k}" data-d="1" aria-label="More">${ic('plus', 14, 2.6)}</button></span></div>`;
+  const step = id => { const sp = sportOf(id), k = sp.goal; return `<div class="sg-row"><span class="sg-name"><i class="dot ${sp.dot} on"></i><span>${esc(sp.name)}</span></span><span class="stepper"><button data-act="step" data-k="${esc(k)}" data-d="-1" aria-label="Fewer">${ic('minus', 14, 2.6)}</button><b data-k="g-${esc(k)}">${goalOf(id)}</b>× a week<button data-act="step" data-k="${esc(k)}" data-d="1" aria-label="More">${ic('plus', 14, 2.6)}</button></span></div>`; };
+  const TYPES = [['run', 'runTypes', 'Run types', 'Add a run type'], ['swim', 'swimTypes', 'Swim types', 'Add a swim type'], ['bike', 'bikeTypes', 'Ride types', 'Add a ride type']];
+  const ids = tracked();
   return `<header class="ah"><h1>Settings</h1><p class="ah-sub">${esc(S.email || '')}</p></header>
   <div class="pg">
     <div class="sgroup"><p class="sg-title">Plan</p><div class="sg">
-      <div class="sg-row"><span>${isPro() ? `<span class="plan-badge pro">${ic('check', 12, 3)}Ambi Pro</span>` : '<span class="plan-badge">Ambi Free</span>'}</span><button class="lh-btn" data-act="open-pro">${isPro() ? 'Details' : 'Upgrade or enter a code'}</button></div>
-    </div><p class="sg-note">${isPro() ? 'Unlimited AI scans, full history, no ads.' : `${limits().scansPerDay} AI scans a day, the last ${limits().logDays} days of history, and ads.`}</p></div>
+      <div class="sg-row"><span>${isPro() ? `<span class="plan-badge pro">${ic('check', 12, 3)}OMEGA Pro</span>` : '<span class="plan-badge">OMEGA Free</span>'}</span><button class="lh-btn" data-act="open-pro">${isPro() ? 'Details' : 'Upgrade or enter a code'}</button></div>
+    </div><p class="sg-note">${isPro() ? 'Unlimited AI scans, full history, no ads.' : `${limits().scansPerDay} AI scans a day, Food plus ${limits().sports} sports, the last ${limits().logDays} days of history, and ads.`}</p></div>
+
+    <div class="sgroup"><p class="sg-title">Sports</p><div class="sg sp-list">${sportRows()}</div><p class="sg-note">${sportsNote()}</p></div>
 
     <div class="sgroup"><p class="sg-title">Appearance</p><div class="sg"><div class="sg-row"><span><span class="sg-ic" data-k="look-ic">${ic(day ? 'sun' : 'moon', 16, 2.2)}</span>Day theme</span><button class="switch" role="switch" aria-checked="${day}" aria-label="Day theme" data-act="look"></button></div></div></div>
 
@@ -41,12 +47,13 @@ R.settings = () => {
       <div class="sg-row"><span>Carbs window</span><span class="sg-field">±&nbsp;${field('cWin', g.cWin, 'g')}</span></div>
     </div></div>
 
-    <div class="sgroup"><p class="sg-title">Weekly goals</p><div class="sg">${step('lifts', 'Lift', 'l')}${step('runs', 'Run', 'r')}<div class="sg-row"><span>Weeks start</span><span class="sg-val">Monday</span></div><div class="sg-row"><span>Units</span><span class="sg-val">lbs · miles</span></div></div></div>
+    <div class="sgroup"><p class="sg-title">Weekly goals</p><div class="sg">${ids.map(step).join('')}<div class="sg-row"><span>Weeks start</span><span class="sg-val">Monday</span></div><div class="sg-row"><span>Units</span><span class="sg-val">lbs · miles</span></div>
+      ${ids.includes('swim') ? `<div class="sg-row"><span>Swim distance</span><div class="mini-seg" role="radiogroup" aria-label="Swim distance">${[['yd', 'Yards'], ['m', 'Meters']].map(([u, l]) => `<button role="radio" aria-checked="${(g.swimUnit || 'yd') === u}" class="${(g.swimUnit || 'yd') === u ? 'on' : ''}" data-act="swim-unit" data-u="${u}">${l}</button>`).join('')}</div></div>` : ''}</div></div>
 
-    <div class="sgroup"><p class="sg-title">Run types</p><div class="sg">
-      <div class="chip-list">${g.runTypes.map(t => `<span class="chip-x">${esc(t)}<button data-act="rt-del" data-t="${esc(t)}" aria-label="Remove ${esc(t)}">${ic('x', 14, 2.4)}</button></span>`).join('')}</div>
-      <div class="add-row"><input class="f-input" id="rt-new" placeholder="Add a run type" autocomplete="off"><button class="btn btn-quiet" data-act="rt-add">Add</button></div>
-    </div></div>
+    ${TYPES.filter(([id]) => ids.includes(id)).map(([, list, title, ph]) => `<div class="sgroup"><p class="sg-title">${title}</p><div class="sg">
+      <div class="chip-list">${g[list].map(t => `<span class="chip-x">${esc(t)}<button data-act="rt-del" data-list="${list}" data-t="${esc(t)}" aria-label="Remove ${esc(t)}">${ic('x', 14, 2.4)}</button></span>`).join('')}</div>
+      <div class="add-row"><input class="f-input" id="new-${list}" placeholder="${ph}" autocomplete="off"><button class="btn btn-quiet" data-act="rt-add" data-list="${list}">Add</button></div>
+    </div></div>`).join('')}
 
     <div class="sgroup"><p class="sg-title">Your data</p><div class="sg">
       <button class="sg-row sg-btn" data-act="export"><span>${ic('download', 17, 2)}Export a backup</span>${ic('right', 16, 2.2)}</button>
@@ -58,7 +65,7 @@ R.settings = () => {
       <div class="sg-row"><span>${ic('mail', 17, 2)}${esc(S.email || 'Signed in')}</span></div>
       <button class="sg-row sg-btn" data-act="logout"><span>${ic('logout', 17, 2)}Log out</span></button>
       <button class="sg-row sg-btn danger" data-act="delete-account"><span>${ic('trash', 17, 2)}Delete account</span></button>
-    </div><p class="sg-note">Ambi 1.0${demo ? ' · demo mode' : ''}</p></div>
+    </div><p class="sg-note">OMEGA Lifestyle 1.0${demo ? ' · demo mode' : ''}</p></div>
   </div>`;
 };
 
@@ -89,27 +96,32 @@ ACT.look = async b => {
   await saveSettings({ look });
 };
 ACT.step = async b => {
-  const k = b.dataset.k, v = Math.min(7, Math.max(1, S.settings[k] + Number(b.dataset.d)));
-  await saveSettings({ [k]: v }); cur().querySelector(`[data-k="g-${k}"]`).textContent = v;
+  const k = b.dataset.k, id = sportByGoalKey(k); if (!id) return;
+  await setGoal(id, goalOf(id) + Number(b.dataset.d));
+  const n = cur().querySelector(`[data-k="g-${CSS.escape(k)}"]`); if (n) n.textContent = goalOf(id);
+  const row = cur().querySelector(`[data-sp-row="${CSS.escape(id)}"] small`); if (row) row.textContent = `${goalOf(id)}× a week`;
 };
-ACT['rt-add'] = async () => {
-  const inp = cur().querySelector('#rt-new'), t = inp.value.trim().slice(0, 24);
+ACT['swim-unit'] = async b => { await saveSettings({ swimUnit: b.dataset.u }); rerender(); };
+// Type lists (run, swim and ride types): add or remove a chip.
+ACT['rt-add'] = async b => {
+  const list = b.dataset.list || 'runTypes', inp = cur().querySelector(`#new-${list}`), t = inp.value.trim().slice(0, 24);
   if (!t) { inp.focus(); return; }
-  if (S.settings.runTypes.some(x => x.toLowerCase() === t.toLowerCase())) { toast(`${ic('info', 16, 2.2)}${esc(t)} is already on the list`); return; }
-  await saveSettings({ runTypes: [...S.settings.runTypes, t] }); rerender();
+  if (S.settings[list].some(x => x.toLowerCase() === t.toLowerCase())) { toast(`${ic('info', 16, 2.2)}${esc(t)} is already on the list`); return; }
+  await saveSettings({ [list]: [...S.settings[list], t] }); rerender();
 };
 ACT['rt-del'] = async b => {
-  if (S.settings.runTypes.length <= 1) { toast(`${ic('info', 16, 2.2)}Keep at least one run type`); return; }
-  await saveSettings({ runTypes: S.settings.runTypes.filter(x => x !== b.dataset.t) }); rerender();
+  const list = b.dataset.list || 'runTypes';
+  if (S.settings[list].length <= 1) { toast(`${ic('info', 16, 2.2)}Keep at least one type`); return; }
+  await saveSettings({ [list]: S.settings[list].filter(x => x !== b.dataset.t) }); rerender();
 };
 function rerender() { const p = cur(), y = p.scrollTop; p.innerHTML = R.settings(); p.scrollTop = y; }
 
 // ----- backup -----
 ACT.export = async () => {
   const recs = (await allRecords()).filter(r => !r.deleted).map(r => ({ id: r.id, kind: r.kind, data: r.data }));
-  const json = JSON.stringify({ app: 'ambi', version: 1, exported: new Date().toISOString(), records: recs });
-  const name = `ambi-backup-${todayKey()}.json`, file = new File([json], name, { type: 'application/json' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Ambi backup' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const json = JSON.stringify({ app: 'omega', version: 1, exported: new Date().toISOString(), records: recs });
+  const name = `omega-backup-${todayKey()}.json`, file = new File([json], name, { type: 'application/json' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'OMEGA Lifestyle backup' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   okToast('Backup saved');
 };
@@ -117,15 +129,16 @@ CHG.import = async input => {
   const file = input.files && input.files[0]; input.value = ''; if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    if (data.app !== 'ambi' || !Array.isArray(data.records)) throw new Error('not an Ambi backup');
+    // Backups from before the rename (app: 'ambi') restore too.
+    if (!['omega', 'ambi'].includes(data.app) || !Array.isArray(data.records)) throw new Error('not an OMEGA backup');
     let n = 0;
     for (const r of data.records) {
-      if (!r || !r.id || !['entry', 'workout', 'session', 'run', 'settings'].includes(r.kind)) continue;
+      if (!r || !r.id || !['entry', 'workout', 'session', 'run', 'swim', 'bike', 'activity', 'settings'].includes(r.kind)) continue;
       await putRecord(r.kind, r.kind === 'settings' ? S.settingsId : r.id, r.data); n++;
     }
     loadFromRecords(await allRecords(), S.settingsId); setLook(S.settings.look); rerender(); syncNow();
     okToast(`Restored ${n} items`);
-  } catch { toast(`${ic('info', 16, 2.2)}That file isn’t an Ambi backup`); }
+  } catch { toast(`${ic('info', 16, 2.2)}That file isn’t an OMEGA Lifestyle backup`); }
 };
 
 // ----- account -----
@@ -141,7 +154,7 @@ SH.logout = () => `<div class="grabber"></div><div class="sh-head"><h2>Log out?<
 ACT['logout-now'] = async () => { closeSheet(); await wipeLocal(); S.active = null; await app.B.signOut(); };
 ACT['delete-account'] = () => openSheet('deleteAccount', 'neutral');
 SH.deleteAccount = () => `<div class="grabber"></div><div class="sh-head"><h2>Delete your account?</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-  <p class="confirm-text">This permanently deletes your account and everything you’ve logged: food, workouts, runs and settings. It can’t be undone. Export a backup first if you might want it later.</p>
+  <p class="confirm-text">This permanently deletes your account and everything you’ve logged: food, workouts, runs, swims, rides and settings. It can’t be undone. Export a backup first if you might want it later.</p>
   <p class="msg" data-k="del-msg"></p>
   <div class="row2"><button class="btn btn-quiet" data-act="close-sheet">Keep account</button><button class="btn btn-danger" data-act="delete-account-now">Delete</button></div>`;
 ACT['delete-account-now'] = async b => {

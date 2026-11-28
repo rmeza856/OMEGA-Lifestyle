@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Relative base so the same build works on GitHub Pages (/ambi/) or any other host.
+// Relative base so the same build works on GitHub Pages (/OMEGA-Lifestyle/) or any other host.
 export default defineConfig({
   base: './',
   build: { target: 'es2020', sourcemap: false },
@@ -11,9 +11,9 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg', 'config.js'],
       manifest: {
-        name: 'Ambi',
-        short_name: 'Ambi',
-        description: 'Food, lifting and running, with one calendar that shows whether you are on track.',
+        name: 'OMEGA Lifestyle',
+        short_name: 'OMEGA Lifestyle',
+        description: 'Food, lifting, running, swimming and biking, with one calendar that shows whether you are on track.',
         start_url: './',
         scope: './',
         display: 'standalone',
@@ -30,7 +30,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         navigateFallback: null,
         runtimeCaching: [
-          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'ambi-config' } },
+          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } },
           { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'google-fonts-css' } },
           { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: 'CacheFirst', options: { cacheName: 'google-fonts', expiration: { maxEntries: 30, maxAgeSeconds: 31536000 }, cacheableResponse: { statuses: [0, 200] } } }
         ]

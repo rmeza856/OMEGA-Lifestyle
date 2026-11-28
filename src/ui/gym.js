@@ -7,6 +7,7 @@ import { esc, uid, todayKey, keyOf, fromKey, dayLabel, clock, num, debounce, wee
 import { isPro, limits } from '../services/plan.js';
 import { goodChip, weekGoalTop } from './food.js';
 import { openPro } from './pro.js';
+import { trainHead } from './train.js';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 const saveActive = debounce(() => { if (S.active) kvSet('active', S.active); }, 400);
@@ -19,10 +20,10 @@ R.gym = () => {
   const goal = S.settings.lifts, wk = weekCounts(todayKey()), L = 'MTWTFSS';
   const days = wk.keys.map((k, i) => ({ l: L[i], on: sessionsOn(k).length > 0, today: k === todayKey() }));
   const a = S.active;
-  return `<header class="ah"><div class="ah-row"><div><h1>Gym</h1><p class="ah-sub">This week</p></div></div></header>
+  return `${trainHead('lift')}
   <div class="pg">
     <section class="card wk-card">
-      ${weekGoalTop('lifts')}
+      ${weekGoalTop('lift')}
       <div class="wk-top"><span class="wk-big"><b>${wk.lifts}</b> of ${goal} ${goal === 1 ? 'lift' : 'lifts'}</span>${wk.lifts >= goal ? goodChip('Week goal hit') : `<span class="wk-left">${goal - wk.lifts} to go</span>`}</div>
       <div class="wk-days">${days.map(d => `<span class="wkd${d.on ? ' on' : ''}${d.today ? ' today' : ''}"><small>${d.l}</small><i>${d.on ? ic('check', 14, 3) : ''}</i></span>`).join('')}</div>
     </section>

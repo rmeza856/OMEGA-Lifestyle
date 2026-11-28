@@ -2,37 +2,37 @@ import { createClient } from '@supabase/supabase-js';
 import { tz, todayKey } from '../lib/util.js';
 
 // One interface, two implementations:
-//  - live: Supabase (accounts, sync, promo codes, AI through the "ambi" edge function)
+//  - live: Supabase (accounts, sync, promo codes, AI through the "omega" edge function)
 //  - demo: everything on this device, sample AI answers. Used when config.js is blank.
 export function createBackend(cfg = {}) {
   return cfg.supabaseUrl && cfg.supabaseAnonKey ? live(cfg) : demo();
 }
 
-const DEMO_CODES = ['AMBI-DEMO'];
+const DEMO_CODES = ['OMEGA-DEMO'];
 const FREE_SCANS = 3, PRO_SCANS = 100;
 
 function demo() {
   const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
   let listener = () => {};
-  const usage = () => { const u = ls.get('ambi.demo.usage', { day: '', used: 0 }); return u.day === todayKey() ? u.used : 0; };
-  const plan = () => ls.get('ambi.demo.plan', 'free');
+  const usage = () => { const u = ls.get('omega.demo.usage', { day: '', used: 0 }); return u.day === todayKey() ? u.used : 0; };
+  const plan = () => ls.get('omega.demo.plan', 'free');
   const limit = () => plan() === 'pro' ? PRO_SCANS : FREE_SCANS;
-  const spend = () => ls.set('ambi.demo.usage', { day: todayKey(), used: usage() + 1 });
+  const spend = () => ls.set('omega.demo.usage', { day: todayKey(), used: usage() + 1 });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   let flip = 0;
   return {
     mode: 'demo',
-    async init() { return ls.get('ambi.demo.session', null); },
+    async init() { return ls.get('omega.demo.session', null); },
     onAuth(cb) { listener = cb; },
     async signIn(email, password) {
       if (!/.+@.+\..+/.test(email)) return { error: 'Enter a valid email.' };
       if (String(password).length < 6) return { error: 'Use at least 6 characters for the password.' };
-      const s = { user: { id: 'demo-user', email } }; ls.set('ambi.demo.session', s); listener(s); return { session: s };
+      const s = { user: { id: 'demo-user', email } }; ls.set('omega.demo.session', s); listener(s); return { session: s };
     },
     async signUp(email, password) { return this.signIn(email, password); },
-    async signOut() { ls.set('ambi.demo.session', null); listener(null); },
+    async signOut() { ls.set('omega.demo.session', null); listener(null); },
     async profile() { return { plan: plan(), source: plan() === 'pro' ? 'code' : null }; },
-    async redeem(code) { await wait(500); if (!DEMO_CODES.includes(String(code).trim().toUpperCase())) return 'invalid'; ls.set('ambi.demo.plan', 'pro'); return 'ok'; },
+    async redeem(code) { await wait(500); if (!DEMO_CODES.includes(String(code).trim().toUpperCase())) return 'invalid'; ls.set('omega.demo.plan', 'pro'); return 'ok'; },
     async usage() { return { plan: plan(), used: usage(), limit: limit() }; },
     async aiPhoto({ note }) {
       if (usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
@@ -53,7 +53,7 @@ function demo() {
     },
     async push() { return { ok: true }; },
     async pull() { return { rows: [] }; },
-    async deleteAccount() { ['ambi.demo.session', 'ambi.demo.plan', 'ambi.demo.usage'].forEach(k => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); listener(null); return { ok: true }; }
+    async deleteAccount() { ['omega.demo.session', 'omega.demo.plan', 'omega.demo.usage'].forEach(k => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); listener(null); return { ok: true }; }
   };
 }
 
@@ -61,7 +61,7 @@ function live(cfg) {
   const sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   async function call(body) {
     try {
-      const { data, error } = await sb.functions.invoke('ambi', { body: { ...body, tz: tz() } });
+      const { data, error } = await sb.functions.invoke('omega', { body: { ...body, tz: tz() } });
       if (!error) return data;
       let payload = null;
       try { payload = await error.context.json(); } catch { /* not JSON */ }

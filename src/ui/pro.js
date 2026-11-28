@@ -11,21 +11,25 @@ const REASONS = {
   scans: 'Free comes with 3 AI scans a day.',
   history: 'Free keeps the last 7 days of food and this month’s calendar.',
   workouts: 'Free holds up to 3 saved workouts.',
-  default: 'Everything in Ambi, with no limits and no ads.'
+  sports: 'Free tracks Food plus 2 sports. Pro tracks as many as you like, and you can change them any time.',
+  custom: 'Custom sports are part of Pro. Add your own, like climbing or yoga, with a weekly goal and the way you log it.',
+  swap: 'On Free your 2 sports are set. Pro lets you change sports any time.',
+  default: 'Everything in OMEGA Lifestyle, with no limits and no ads.'
 };
 export function openPro(reason = 'default') { S.ui.proReason = reason; openSheet('pro', 'neutral'); }
 
 SH.pro = () => {
-  if (isPro()) return `<div class="grabber"></div><div class="sh-head"><h2>Ambi Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-    <div class="pro-head">${appIcon(64)}<span class="plan-badge pro">${ic('check', 13, 3)}Pro is on</span><p>${S.planSource === 'code' ? 'Unlocked with a code.' : 'Thanks for supporting Ambi.'} Unlimited AI scans, your full history and no ads.</p></div>
+  if (isPro()) return `<div class="grabber"></div><div class="sh-head"><h2>OMEGA Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+    <div class="pro-head">${appIcon(64)}<span class="plan-badge pro">${ic('check', 13, 3)}Pro is on</span><p>${S.planSource === 'code' ? 'Unlocked with a code.' : 'Thanks for supporting OMEGA Lifestyle.'} Unlimited AI scans, your full history and no ads.</p></div>
     <button class="btn btn-quiet wide" data-act="close-sheet">Done</button>`;
   const r = S.ui.proReason || 'default';
-  return `<div class="grabber"></div><div class="sh-head"><h2>Ambi Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  return `<div class="grabber"></div><div class="sh-head"><h2>OMEGA Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="pro-head">${appIcon(64)}<p>${REASONS[r] || REASONS.default}</p></div>
   <ul class="pro-list">
     <li>${ic('check', 17, 3)}<span>Unlimited AI photo and label scans</span></li>
     <li>${ic('check', 17, 3)}<span>Your full food log and every calendar month</span></li>
     <li>${ic('check', 17, 3)}<span>As many saved workouts as you want</span></li>
+    <li>${ic('check', 17, 3)}<span>Track any number of sports, plus your own custom ones</span></li>
     <li>${ic('check', 17, 3)}<span>No ads</span></li>
   </ul>
   ${r === 'limit' ? `<button class="btn btn-quiet wide" data-act="manual">${ic('pencil', 17)}Type it in instead</button>` : ''}
@@ -45,5 +49,5 @@ ACT.redeem = async b => {
   if (res !== 'ok') { msg.className = 'msg bad'; msg.textContent = MSG[res] || MSG.error; return; }
   S.plan = 'pro'; S.planSource = 'code'; S.usage = { used: S.usage.used || 0, limit: LIMITS.pro.scansPerDay };
   kvSet('plan', { plan: 'pro', source: 'code' });
-  closeSheet(); refresh(); setTimeout(() => okToast('Ambi Pro unlocked'), 300);
+  closeSheet(); refresh(); setTimeout(() => okToast('OMEGA Pro unlocked'), 300);
 };

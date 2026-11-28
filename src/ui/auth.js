@@ -2,15 +2,15 @@ import { S, DEFAULT_SETTINGS } from '../data/model.js';
 import { saveSettings } from '../data/actions.js';
 import { R, ACT, INP, cur, show, okToast } from './nav.js';
 import { ic } from '../lib/icons.js';
-import { appIcon, laneArt } from '../lib/art.js';
+import { appIcon, omegaArt } from '../lib/art.js';
 import { num, fmt } from '../lib/util.js';
 import { app } from '../services/app.js';
 
 R.boot = () => `<div class="boot">${appIcon(72)}</div>`;
 R.login = () => {
   const signup = S.ui.authMode === 'signup';
-  return `<div class="login">${laneArt()}
-    <div class="auth-brand">${appIcon(88)}<h1>Ambi</h1></div>
+  return `<div class="login">${omegaArt()}
+    <div class="auth-brand">${appIcon(88)}<h1>OMEGA Lifestyle</h1><p class="tagline"><b>O</b>ptimize <b>M</b>acros, <b>E</b>ndurance, <b>G</b>ains, <b>A</b>thletics</p></div>
     <form class="auth-form" novalidate data-k="auth-form">
       <label class="f-label" for="li-email">Email</label>
       <input class="f-input" id="li-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
@@ -49,7 +49,7 @@ R.onboard = () => {
       <label class="ob-f" style="grid-column:1/-1"><span>Carbs g (optional)</span><input id="ob-c" inputmode="numeric" placeholder="No carb goal" value="${g.carbs ?? ''}"></label>
     </div>
     <div><p class="f-label" style="margin-bottom:8px">Right now I’m…</p><div class="modes" role="radiogroup" aria-label="Goal">${[['maint', 'Maintaining'], ['cut', 'Cutting'], ['bulk', 'Bulking']].map(([m, l]) => `<button role="radio" aria-checked="${g.mode === m}" class="${g.mode === m ? 'on' : ''}" data-act="ob-mode" data-m="${m}">${l}</button>`).join('')}</div></div>
-    <button class="btn btn-accent wide" data-act="ob-done">Start using Ambi</button>
+    <button class="btn btn-accent wide" data-act="ob-done">Start using OMEGA</button>
     <p class="note">Cut and bulk start 500 below and 300 above maintenance. Type your own numbers if you like.</p>
   </div>`;
 };

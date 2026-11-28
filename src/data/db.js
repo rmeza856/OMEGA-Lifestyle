@@ -2,7 +2,7 @@ import Dexie from 'dexie';
 
 // Everything the user logs is a "record": { id, kind, data, deleted, dirty, mtime }.
 // dirty = 1 means it still has to be sent to the account (sync.js).
-export const db = new Dexie('ambi');
+export const db = new Dexie('omega');
 db.version(1).stores({ records: 'id, kind, dirty', kv: 'k' });
 
 export async function kvGet(k, fallback = null) { try { const r = await db.kv.get(k); return r ? r.v : fallback; } catch { return fallback; } }

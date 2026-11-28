@@ -9,28 +9,32 @@ import { mount, show, refresh, setLook, closeSheet, sheetKind, ACT, TABS, TAB_OF
 import './ui/food.js';
 import './ui/gym.js';
 import './ui/runs.js';
+import './ui/train.js';
+import './ui/cardio.js';
 import './ui/cal.js';
 import './ui/settings.js';
 import './ui/pro.js';
 import './ui/auth.js';
 import { refreshScanNote } from './ui/food.js';
+import { restoreSport, trainRoot, trainEntry } from './ui/train.js';
 
 const root = document.getElementById('app');
 mount(root);
 show('boot');
-app.B = createBackend(window.AMBI_CONFIG || {});
+app.B = createBackend(window.OMEGA_CONFIG || window.AMBI_CONFIG || {});
 S.backendMode = app.B.mode;
 
 // Tab bar: go to the tab's last screen, or back to the top of the current one.
+// Train goes back to the last sport used (or a workout in progress).
 ACT.tab = b => {
   const tab = b.dataset.tab, now = TAB_OF[S.ui.screen];
   closeSheet();
   if (tab === now) {
-    const rootScreen = tab;
+    const rootScreen = tab === 'train' ? trainRoot() : tab;
     if (S.ui.screen === 'gymActive' || S.ui.screen === rootScreen) { const p = cur(); if (p) p.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     show(rootScreen, S.ui.screen === 'calDay' ? 'zoomOut' : 'pop'); return;
   }
-  show(S.ui.tabScreen[tab] || tab, TABS.indexOf(tab) > TABS.indexOf(now) ? 'fwd' : 'back');
+  show(tab === 'train' ? trainEntry() : S.ui.tabScreen[tab] || tab, TABS.indexOf(tab) > TABS.indexOf(now) ? 'fwd' : 'back');
 };
 ACT['close-sheet'] = () => closeSheet();
 
@@ -48,7 +52,7 @@ let currentUser = null;
 async function onSession(session) {
   if (!session) {
     currentUser = null; S.session = null; S.active = null;
-    S.ui.authMode = 'login'; S.ui.tabScreen = { food: 'food', gym: 'gym', runs: 'runs', cal: 'cal', settings: 'settings' };
+    S.ui.authMode = 'login'; S.ui.tabScreen = { food: 'food', train: null, cal: 'cal', settings: 'settings' }; S.ui.pick = null; S.ui.cd = {};
     setLook(S.settings.look); show('login', 'fade'); return;
   }
   S.session = session;
@@ -64,15 +68,16 @@ async function onSession(session) {
   loadFromRecords(await allRecords(), S.settingsId);
   S.active = await kvGet('active', null);
   if (app.B.mode === 'live') await Promise.race([syncNow(), new Promise(r => setTimeout(r, 4000))]);
-  setLook(S.settings.look);
-  show(S.settings.onboarded ? 'food' : 'onboard', 'enter');
+  setLook(S.settings.look); restoreSport();
+  // New accounts pick their sports first, then set food goals.
+  show(S.settings.onboarded ? 'food' : 'pickSports', 'enter');
   refreshPlan().then(() => { if (S.ui.screen === 'food') refreshScanNote(); });
 }
 
 setSyncListener(() => {
   setLook(S.settings.look);
   const p = cur(), typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-  if (p && !sheetKind && !typing && !['login', 'onboard', 'boot', 'gymActive', 'gymEdit'].includes(p.dataset.screen)) refresh();
+  if (p && !sheetKind && !typing && !['login', 'pickSports', 'onboard', 'boot', 'gymActive', 'gymEdit'].includes(p.dataset.screen)) refresh();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !S.session) return;

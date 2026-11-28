@@ -3,8 +3,15 @@ import { addDays, fromKey, todayKey, weekKeys, key, fmt } from '../lib/util.js';
 export const DEMO_SETTINGS_ID = '00000000-0000-4000-8000-00000000a0b1';
 export const DEFAULT_SETTINGS = {
   look: 'night', mode: 'maint', maint: 2400, cut: 1900, bulk: 2700, protein: 180, carbs: null,
-  kWin: 150, cWin: 25, lifts: 3, runs: 2,
-  runTypes: ['Easy', 'Long run', 'Fartlek', 'Tempo', 'Intervals', 'Race'], onboarded: false
+  kWin: 150, cWin: 25, lifts: 3, runs: 2, swims: 2, rides: 2,
+  runTypes: ['Easy', 'Long run', 'Fartlek', 'Tempo', 'Intervals', 'Race'],
+  swimTypes: ['Freestyle', 'Mixed', 'Drills', 'Open water'],
+  bikeTypes: ['Road', 'Indoor', 'Mountain', 'Commute'],
+  swimUnit: 'yd',
+  // Tracked sports, in the order they appear in Train. Food is always on and isn't listed.
+  // Built-in ids: lift, run, swim, bike. Custom sports (Pro) live in customSports and use their own ids.
+  sports: ['lift', 'run'], customSports: [],
+  onboarded: false
 };
 
 // In-memory copy of everything on the device. Screens read from here; writes go through actions.js.
@@ -12,9 +19,9 @@ export const S = {
   backendMode: 'demo', session: null, email: '', plan: 'free', planSource: null,
   usage: { used: 0, limit: 3 },
   settings: { ...DEFAULT_SETTINGS }, settingsId: DEMO_SETTINGS_ID,
-  entries: [], workouts: [], sessions: [], runs: [],
+  entries: [], workouts: [], sessions: [], runs: [], swims: [], rides: [], acts: [],
   active: null,
-  ui: { screen: 'boot', tabScreen: { food: 'food', gym: 'gym', runs: 'runs', cal: 'cal', settings: 'settings' }, foodView: 'today', cal: null, goalMenu: false, setMenu: false, editId: null, builder: null, authMode: 'login', runForm: null }
+  ui: { screen: 'boot', tabScreen: { food: 'food', train: null, cal: 'cal', settings: 'settings' }, sport: 'lift', customId: null, foodView: 'today', cal: null, goalMenu: false, setMenu: false, editId: null, builder: null, authMode: 'login', runForm: null }
 };
 
 export function loadFromRecords(recs, settingsId) {
@@ -23,7 +30,11 @@ export function loadFromRecords(recs, settingsId) {
   S.entries = of('entry').sort((a, b) => a.ts - b.ts);
   S.workouts = of('workout').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created ?? 0) - (b.created ?? 0));
   S.sessions = of('session').sort((a, b) => (a.endedAt ?? 0) - (b.endedAt ?? 0));
-  S.runs = of('run').sort((a, b) => b.date.localeCompare(a.date) || (b.ts ?? 0) - (a.ts ?? 0));
+  const newest = (a, b) => b.date.localeCompare(a.date) || (b.ts ?? 0) - (a.ts ?? 0);
+  S.runs = of('run').sort(newest);
+  S.swims = of('swim').sort(newest);
+  S.rides = of('bike').sort(newest);
+  S.acts = of('activity').sort(newest);
   const st = live.find(r => r.kind === 'settings' && r.id === settingsId) || live.find(r => r.kind === 'settings');
   S.settings = { ...DEFAULT_SETTINGS, ...(st ? st.data : {}) };
   if (st) S.settingsId = st.id;

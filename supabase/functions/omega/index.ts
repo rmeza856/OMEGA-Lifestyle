@@ -1,5 +1,5 @@
-// Ambi server function: AI food estimates (photo, nutrition label, typed description), daily scan limits,
-// and account deletion. Deploy as an Edge Function named "ambi". Needs the ANTHROPIC_API_KEY secret.
+// OMEGA Lifestyle server function: AI food estimates (photo, nutrition label, typed description), daily scan limits,
+// and account deletion. Deploy as an Edge Function named "omega". Needs the ANTHROPIC_API_KEY secret.
 // Optional secrets: AI_MODEL (default claude-opus-5-5), AI_EFFORT (default medium),
 // FREE_DAILY_SCANS (default 3), PRO_DAILY_SCANS (default 100).
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";

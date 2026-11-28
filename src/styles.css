@@ -1,8 +1,12 @@
-/* Ambi app styles. Two themes: night (default) and day, switched with data-look on #app.
-   Domain colors: food orange, gym violet, run aqua; validated for colorblind separation on both themes. */
+/* OMEGA Lifestyle app styles. Two themes: night (default) and day, switched with data-look on #app.
+   Domain colors: food orange, gym violet, run aqua, swim cyan, bike magenta, custom-sport gold.
+   All six were checked together (every pair, both themes) with the dataviz palette validator for
+   colorblind separation. Gold is kept much lighter (night) or darker (day) than the food orange so the
+   two never read alike; on night, swim and gold sit brighter than the chart band on purpose. */
 :root {
   color-scheme: dark;
   --food: #E76624; --gym: #9887EF; --run: #00A888; --good: #0AAC23; --good-ink: #53C556;
+  --swim: #3FD2E3; --bike: #B51F9E; --gold: #E6B731;
   --f-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-num: "Archivo", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
@@ -29,7 +33,7 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 }
 .screen[data-look="day"] {
   color-scheme: light;
-  --gym: #8B7AE8; --run: #00A383;
+  --gym: #8B7AE8; --run: #00A383; --swim: #0A74A8; --bike: #8A1A5E; --gold: #8C6200;
   --a-bg: #F2F3F5; --a-bg-0: rgba(242, 243, 245, 0); --a-s1: #FFFFFF; --a-s2: #EDEFF2; --a-s3: #E1E4E9; --a-menu: #FFFFFF;
   --a-line: rgba(16, 19, 26, .08); --a-rule: rgba(16, 19, 26, .3);
   --a-ink: #12151B; --a-ink2: #565E6C; --a-ink3: #858C9A;
@@ -43,10 +47,16 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen [data-domain="food"] { --accent: var(--food); --accent-ink: var(--food); --accent-soft: rgba(231, 102, 36, .15); --accent-track: rgba(231, 102, 36, .2); --on-accent: #0B0D11; }
 .screen [data-domain="gym"] { --accent: var(--gym); --accent-ink: var(--gym); --accent-soft: rgba(152, 135, 239, .15); --accent-track: rgba(152, 135, 239, .2); --on-accent: #0B0D11; }
 .screen [data-domain="run"] { --accent: var(--run); --accent-ink: var(--run); --accent-soft: rgba(0, 168, 136, .15); --accent-track: rgba(0, 168, 136, .22); --on-accent: #0B0D11; }
+.screen [data-domain="swim"] { --accent: var(--swim); --accent-ink: var(--swim); --accent-soft: rgba(63, 210, 227, .14); --accent-track: rgba(63, 210, 227, .2); --on-accent: #0B0D11; }
+.screen [data-domain="bike"] { --accent: var(--bike); --accent-ink: #D454BE; --accent-soft: rgba(181, 31, 158, .2); --accent-track: rgba(181, 31, 158, .28); --on-accent: #FFFFFF; }
+.screen [data-domain="gold"] { --accent: var(--gold); --accent-ink: var(--gold); --accent-soft: rgba(230, 183, 49, .14); --accent-track: rgba(230, 183, 49, .2); --on-accent: #0B0D11; }
 .screen [data-domain="cal"], .screen [data-domain="neutral"] { --accent: var(--a-ink); --accent-ink: var(--a-ink); --accent-soft: rgba(238, 240, 244, .09); --accent-track: rgba(238, 240, 244, .12); --on-accent: #0B0D11; }
 .screen[data-look="day"] [data-domain="food"] { --accent-ink: #B84A12; --accent-soft: rgba(231, 102, 36, .12); --accent-track: rgba(231, 102, 36, .18); --on-accent: #12151B; }
 .screen[data-look="day"] [data-domain="gym"] { --accent-ink: #5B45C9; --accent-soft: rgba(139, 122, 232, .14); --accent-track: rgba(139, 122, 232, .22); --on-accent: #12151B; }
 .screen[data-look="day"] [data-domain="run"] { --accent-ink: #00775F; --accent-soft: rgba(0, 163, 131, .12); --accent-track: rgba(0, 163, 131, .2); --on-accent: #12151B; }
+.screen[data-look="day"] [data-domain="swim"] { --accent-ink: #0A6A99; --accent-soft: rgba(10, 116, 168, .1); --accent-track: rgba(10, 116, 168, .18); --on-accent: #FFFFFF; }
+.screen[data-look="day"] [data-domain="bike"] { --accent-ink: #8A1A5E; --accent-soft: rgba(138, 26, 94, .09); --accent-track: rgba(138, 26, 94, .16); --on-accent: #FFFFFF; }
+.screen[data-look="day"] [data-domain="gold"] { --accent-ink: #7A5500; --accent-soft: rgba(140, 98, 0, .1); --accent-track: rgba(140, 98, 0, .18); --on-accent: #FFFFFF; }
 .screen[data-look="day"] [data-domain="cal"], .screen[data-look="day"] [data-domain="neutral"] { --accent-soft: rgba(18, 21, 27, .06); --accent-track: rgba(18, 21, 27, .1); --on-accent: #FFFFFF; }
 .screen.theming, .screen.theming * { transition: background-color .55s, color .55s, border-color .55s, box-shadow .55s, fill .55s, stroke .55s !important; }
 .screen button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
@@ -294,6 +304,15 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen .dot.f.miss { background: transparent; box-shadow: inset 0 0 0 1.6px var(--food); }
 .screen .dot.l.on { background: var(--gym); }
 .screen .dot.r.on { background: var(--run); }
+.screen .dot.s.on { background: var(--swim); }
+.screen .dot.b.on { background: var(--bike); }
+.screen .dot.c.on { background: var(--gold); }
+.screen .cdots.many { gap: 2px; }
+.screen .cdots.many .dot { width: 5px; height: 5px; margin-top: 1px; }
+.screen .dot.more { position: relative; background: none; }
+.screen .dot.more::before, .screen .dot.more::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 1.6px; margin: -.8px 0 0 -2.5px; border-radius: 1px; background: var(--a-ink3); }
+.screen .dot.more::after { transform: rotate(90deg); }
+.screen .dot.more.on::before, .screen .dot.more.on::after { background: var(--a-ink); }
 .screen .cwk { display: grid; place-items: center; align-self: center; width: 18px; height: 18px; margin: auto; border-radius: 50%; }
 .screen .cwk.ok { background: var(--a-good-bg); color: var(--a-good); }
 .screen .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 20px 0; color: var(--a-ink3); font-size: 12px; }
@@ -303,8 +322,9 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen .wsum-title { display: flex; justify-content: space-between; align-items: baseline; }
 .screen .wsum-title b { font-weight: 650; font-size: 15px; }
 .screen .wsum-title span { color: var(--a-ink3); font-size: 12.5px; }
-.screen .wsum-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 70px; gap: 10px; align-items: center; }
-.screen .wsum-k { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.screen .wsum-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 70px; gap: 10px; align-items: center; }
+.screen .wsum-k { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; }
+.screen .wsum-k > span, .screen .sg-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen .wsum-pips { display: flex; gap: 4px; }
 .screen .wp { flex: 1; height: 8px; border-radius: 4px; background: var(--a-s2); }
 .screen .wp.f.hit { background: var(--food); }
@@ -312,6 +332,9 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen .wp.f.open { background: rgba(231, 102, 36, .32); }
 .screen .wp.l.on { background: var(--gym); }
 .screen .wp.r.on { background: var(--run); }
+.screen .wp.s.on { background: var(--swim); }
+.screen .wp.b.on { background: var(--bike); }
+.screen .wp.c.on { background: var(--gold); }
 .screen .wsum-v { text-align: right; color: var(--a-ink2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .screen .wstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 0 12px; }
 .screen .sd { display: grid; justify-items: center; gap: 4px; padding: 8px 0 10px; border-radius: 14px; transition: background-color .25s; }
@@ -354,20 +377,25 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen .sg-note { margin: 2px 20px 0; color: var(--a-ink3); font-size: 12.5px; line-height: 1.45; }
 
 /* tab bar, sheet, toast */
-.screen .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tab-h) + var(--safe-b)); padding: 4px 6px var(--safe-b); display: grid; grid-template-columns: repeat(5, 1fr); align-content: start; background: var(--a-bar); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); border-top: 1px solid var(--a-bar-line); z-index: 30; transition: transform .5s var(--ease); }
+.screen .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tab-h) + var(--safe-b)); padding: 4px 6px var(--safe-b); display: grid; grid-template-columns: repeat(4, 1fr); align-content: start; background: var(--a-bar); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); border-top: 1px solid var(--a-bar-line); z-index: 30; transition: transform .5s var(--ease); }
 .screen .tab { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 52px; padding-top: 9px; color: var(--a-ink3); font-size: 10.5px; font-weight: 600; letter-spacing: .01em; transition: color .35s; }
-.screen .tab.on { color: var(--a-ink); }
-.screen[data-tab="food"] .tab.on { color: var(--food); }
-.screen[data-tab="gym"] .tab.on { color: var(--gym); }
-.screen[data-tab="runs"] .tab.on { color: var(--run); }
-.screen[data-look="day"][data-tab="food"] .tab.on { color: #B84A12; }
-.screen[data-look="day"][data-tab="gym"] .tab.on { color: #5B45C9; }
-.screen[data-look="day"][data-tab="runs"] .tab.on { color: #00775F; }
+/* The lit tab takes the page's color: Food orange, Train the current sport's color (data-tabc on #app). */
+.screen[data-tabc="food"] { --tab-c: var(--food); --tab-bg: rgba(231, 102, 36, .17); }
+.screen[data-tabc="gym"] { --tab-c: var(--gym); --tab-bg: rgba(152, 135, 239, .17); }
+.screen[data-tabc="run"] { --tab-c: var(--run); --tab-bg: rgba(0, 168, 136, .18); }
+.screen[data-tabc="swim"] { --tab-c: var(--swim); --tab-bg: rgba(63, 210, 227, .15); }
+.screen[data-tabc="bike"] { --tab-c: #D454BE; --tab-bg: rgba(181, 31, 158, .22); }
+.screen[data-tabc="gold"] { --tab-c: var(--gold); --tab-bg: rgba(230, 183, 49, .15); }
+.screen[data-look="day"][data-tabc="food"] { --tab-c: #B84A12; }
+.screen[data-look="day"][data-tabc="gym"] { --tab-c: #5B45C9; }
+.screen[data-look="day"][data-tabc="run"] { --tab-c: #00775F; }
+.screen[data-look="day"][data-tabc="swim"] { --tab-c: #0A6A99; --tab-bg: rgba(10, 116, 168, .12); }
+.screen[data-look="day"][data-tabc="bike"] { --tab-c: #8A1A5E; --tab-bg: rgba(138, 26, 94, .1); }
+.screen[data-look="day"][data-tabc="gold"] { --tab-c: #7A5500; --tab-bg: rgba(140, 98, 0, .12); }
+.screen .tab.on { color: var(--tab-c, var(--a-ink)); }
 .screen.auth .tabbar { transform: translateY(105%); }
-.screen .tab-ind { position: absolute; top: 7px; left: calc(6px + (100% - 12px) / 5 * var(--ti, 0) + ((100% - 12px) / 5 - 56px) / 2); width: 56px; height: 32px; border-radius: 16px; background: var(--a-ind); transition: left .48s var(--ease), background-color .48s; }
-.screen[data-tab="food"] .tab-ind { background: rgba(231, 102, 36, .17); }
-.screen[data-tab="gym"] .tab-ind { background: rgba(152, 135, 239, .17); }
-.screen[data-tab="runs"] .tab-ind { background: rgba(0, 168, 136, .18); }
+.screen .tab-ind { position: absolute; top: 7px; left: calc(6px + (100% - 12px) / 4 * var(--ti, 0) + ((100% - 12px) / 4 - 56px) / 2); width: 56px; height: 32px; border-radius: 16px; background: var(--a-ind); transition: left .48s var(--ease), background-color .48s; }
+.screen .tab-ind { background: var(--tab-bg, var(--a-ind)); }
 .screen .sheet-layer { position: absolute; inset: 0; z-index: 45; pointer-events: none; }
 .screen .sheet-layer.open { pointer-events: auto; }
 .screen .backdrop { position: absolute; inset: 0; background: var(--a-scrim); opacity: 0; transition: opacity .4s; }
@@ -533,7 +561,7 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen .lock-row b { display: block; font-size: 14.5px; font-weight: 650; }
 .screen .lock-row span { color: var(--a-ink2); font-size: 12.5px; }
 
-/* ad slots (free plan). Today they show Ambi's own house ad; swap the provider in src/services/ads.js later. */
+/* ad slots (free plan). Today they show OMEGA's own house ad; swap the provider in src/services/ads.js later. */
 .screen .ad-slot { margin: 0 16px; width: calc(100% - 32px); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: var(--a-s1); box-shadow: inset 0 0 0 1px var(--a-line); text-align: left; }
 .screen .ad-slot .app-icon { width: 40px; height: 40px; }
 .screen .ad-slot b { display: block; font-size: 14px; font-weight: 650; }
@@ -599,3 +627,83 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 @keyframes spin { to { transform: rotate(360deg); } }
 .screen .boot { position: absolute; inset: 0; display: grid; place-items: center; }
 .screen .boot .app-icon { width: 72px; height: 72px; }
+
+/* ----- Train: sport switcher ----- */
+.screen .sw { display: flex; gap: 8px; margin: -6px 0 14px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+.screen .sw::-webkit-scrollbar { display: none; }
+.screen .sw-pill { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 12px; border-radius: 999px; background: var(--a-s1); color: var(--a-ink2); font-size: 14px; font-weight: 650; box-shadow: var(--a-card-sh); transition: background-color .25s, color .25s, box-shadow .25s; }
+.screen .sw-pill .ic { color: var(--accent); }
+.screen .sw-pill.on { background: var(--accent-soft); color: var(--a-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.screen .sw-pill.on .ic { color: var(--accent-ink); }
+.screen .sw-pill.sw-add { width: 38px; padding: 0; justify-content: center; color: var(--a-ink2); }
+.screen .sw-pill.sw-add .ic { color: var(--a-ink2); }
+.screen .sw-pill:active { transform: scale(.96); }
+
+/* ----- sports list (Settings › Sports and the "+" sheet) ----- */
+.screen .sp-row { min-height: 58px; }
+.screen .sp-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); flex: none; }
+.screen .sp-t { display: grid; gap: 1px; font-weight: 600; }
+.screen .sp-t small { font-weight: 500; }
+.screen .sp-n { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.screen .sp-row.off .sp-t { color: var(--a-ink2); }
+.screen .sp-row.off .sp-ic { background: var(--a-s2); }
+.screen .sp-act { display: inline-flex; align-items: center; gap: 12px; }
+.screen .sp-btn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--a-s2); color: var(--a-ink); }
+.screen .sp-btn.add { background: var(--accent); color: var(--on-accent); }
+.screen .sp-always { color: var(--a-good); padding-right: 7px; }
+.screen .sp-new .sp-t { color: var(--accent-ink); }
+.screen .pro-tag { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border-radius: 6px; background: rgba(230, 183, 49, .16); color: var(--gold); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; flex: none; }
+.screen[data-look="day"] .pro-tag { background: rgba(140, 98, 0, .1); color: #7A5500; }
+.screen .sheet .sp-list { margin: 0; background: var(--a-s2); }
+.screen .sheet .sp-list .sp-btn, .screen .sheet .sp-list .sp-row.off .sp-ic { background: var(--a-s3); }
+.screen .sheet .sp-list .sp-btn.add { background: var(--accent); }
+
+/* ----- sport picker (first run) ----- */
+.screen .picker { padding-bottom: 24px; }
+.screen .pk-food { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--a-s1); box-shadow: var(--a-card-sh); }
+.screen .pk-food .pk-t { flex: 1; display: grid; }
+.screen .pk-food .pk-t b { font-weight: 650; }
+.screen .pk-food .pk-t small { color: var(--a-ink3); font-size: 12.5px; }
+.screen .pk-always { display: inline-flex; align-items: center; gap: 5px; color: var(--a-good); font-size: 12.5px; font-weight: 650; }
+.screen .pk-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); flex: none; }
+.screen .pk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.screen .pk { position: relative; display: grid; justify-items: start; align-content: start; gap: 4px; min-height: 128px; padding: 14px; border-radius: 18px; background: var(--a-s1); box-shadow: var(--a-card-sh); text-align: left; transition: box-shadow .25s, background-color .25s, transform .16s var(--ease); }
+.screen .pk:active { transform: scale(.97); }
+.screen .pk .pk-ic { margin-bottom: 6px; }
+.screen .pk b { font-size: 16px; font-weight: 650; }
+.screen .pk small { color: var(--a-ink3); font-size: 12.5px; line-height: 1.35; }
+.screen .pk-chk { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.6px var(--a-s3); color: transparent; transition: background-color .2s, color .2s; }
+.screen .pk.on { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.screen .pk.on .pk-chk { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.screen .pk-custom { box-shadow: inset 0 0 0 1.5px var(--accent-track); background: transparent; }
+.screen .pk-custom .pro-tag { position: absolute; top: 12px; right: 12px; }
+.screen .pk-count { color: var(--a-ink2); font-size: 13.5px; text-align: center; }
+.screen .picker .btn:disabled { opacity: .45; }
+
+/* ----- custom sport editor ----- */
+.screen .cs-badge { display: flex; align-items: center; gap: 8px; color: var(--a-ink2); font-size: 13px; }
+.screen .cs-goal { padding: 0; }
+.screen .cs-goal button { background: var(--a-s2); }
+.screen .cs-logs { display: grid; gap: 8px; }
+.screen .cs-log { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--a-s2); text-align: left; transition: box-shadow .2s, background-color .2s; }
+.screen .cs-log.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.screen .cs-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--a-s3); color: var(--accent-ink); flex: none; }
+.screen .cs-log.on .cs-ic { background: var(--accent); color: var(--on-accent); }
+.screen .cs-t { display: grid; }
+.screen .cs-t b { font-weight: 650; font-size: 15px; }
+.screen .cs-t small { color: var(--a-ink3); font-size: 12.5px; }
+
+/* ----- swim / bike / custom log forms ----- */
+.screen .rf-unit { display: flex; align-items: center; gap: 4px; }
+.screen .rf-unit input { min-width: 0; }
+.screen .unit-pill { flex: none; height: 24px; padding: 0 8px; border-radius: 7px; background: var(--a-s3); color: var(--accent-ink); font-size: 12.5px; font-weight: 750; text-transform: none; letter-spacing: 0; }
+.screen .rf-wide { display: grid; gap: 3px; padding: 10px 12px; border-radius: 14px; background: var(--a-s2); }
+.screen .rf-wide span { color: var(--a-ink3); font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.screen .rf-wide input { width: 100%; font-size: 17px; font-weight: 600; color: var(--a-ink); }
+.screen .rf-wide input::placeholder, .screen .rf-f input::placeholder { color: var(--a-ink3); font-weight: 500; }
+
+/* ----- login: name and tagline ----- */
+.screen .auth-brand h1 { font-size: 34px; letter-spacing: -.015em; }
+.screen .tagline { margin-top: -8px; color: var(--a-ink2); font-size: 13.5px; }
+.screen .tagline b { color: var(--a-ink); font-weight: 700; }
+.screen .sg-name { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }

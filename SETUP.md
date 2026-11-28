@@ -1,21 +1,18 @@
-# Setting up Ambi
+# Setting up OMEGA Lifestyle
 
-Ambi runs in **demo mode** until it's connected to your accounts: everything works, data stays on the device, and AI answers are samples. Connecting it takes three free accounts, each set up once.
+OMEGA Lifestyle runs in **demo mode** until it's connected to your accounts: everything works, data stays on the device, and AI answers are samples. Connecting it takes three free accounts, each set up once.
 
-## 1. GitHub (where the app lives online)
-1. Create a free account at github.com.
-2. Create a new **public** repository named `ambi`, with no files in it.
-3. Tell Claude the repository name. Claude pushes the code to it.
-4. In the repository: **Settings › Pages › Build and deployment › Source: GitHub Actions**.
-5. After a minute or two the app is live at `https://YOUR-USERNAME.github.io/ambi/`.
+## 1. GitHub (where the app lives online) — done
+The code is in `rmeza856/OMEGA-Lifestyle`, and every change to `main` republishes the app at
+`https://rmeza856.github.io/OMEGA-Lifestyle/` (**Settings › Pages › Source: GitHub Actions**).
 
 The code is public, but it contains no keys or personal data. Your data lives in your Supabase account.
 
 ## 2. Supabase (logins, your saved data, Pro codes)
-1. Create a free account at supabase.com and a new project named `ambi`. Pick the region closest to you and save the database password somewhere safe.
-2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_ambi.sql` and press **Run**.
+1. Create a free account at supabase.com and a new project named `omega`. Pick the region closest to you and save the database password somewhere safe.
+2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_omega.sql` and press **Run**. Then do the same with `supabase/migrations/0002_sports.sql` (swimming, biking and custom sports).
 3. **Authentication › Sign In / Providers › Email**: turn **Confirm email** off. (On the free plan, Supabase's built-in email only reaches you, so friends couldn't confirm their accounts otherwise.)
-4. **Edge Functions › Deploy a new function › Via Editor**: name it `ambi`, replace the sample code with all of `supabase/functions/ambi/index.ts`, and deploy.
+4. **Edge Functions › Deploy a new function › Via Editor**: name it `omega`, replace the sample code with all of `supabase/functions/omega/index.ts`, and deploy.
 5. **Edge Functions › Secrets**: add `ANTHROPIC_API_KEY` with your key from step 3 below.
 6. **Project Settings › API keys**: copy the **Project URL** and the **anon / publishable** key.
 7. On GitHub, open `public/config.js`, press the pencil to edit, paste both values, and commit. The site redeploys by itself.
@@ -36,13 +33,13 @@ In Supabase **SQL Editor**, run (pick your own code):
 insert into public.promo_codes (code, note) values ('YOUR-SECRET-CODE', 'Mine');
 ```
 
-Then in Ambi: **Settings › Plan › Upgrade or enter a code**. Codes are case-insensitive.
+Then in the app: **Settings › Plan › Upgrade or enter a code**. Codes are case-insensitive.
 
 Codes for friends, limited to 20 people and expiring at the end of 2026:
 
 ```sql
 insert into public.promo_codes (code, max_uses, expires_at, note)
-values ('AMBI-FRIENDS', 20, '2026-12-31', 'Friends');
+values ('OMEGA-FRIENDS', 20, '2026-12-31', 'Friends');
 ```
 
 To make anyone Pro or Free by hand: **Table Editor › profiles**, change `plan`.
@@ -52,6 +49,6 @@ Open the link in **Safari** › **•••** › **Share** › **Add to Home Sc
 
 ## Changing the free plan later
 - Daily AI scans: Supabase **Edge Functions › Secrets** › `FREE_DAILY_SCANS` (default 3) and `PRO_DAILY_SCANS` (default 100). Also update `src/services/plan.js` so the app shows the same number.
-- History and workout limits: `src/services/plan.js`.
-- Ads: every ad spot goes through `src/services/ads.js`. Today it shows Ambi's own "Go Pro" card. Swap in a real ad network there when Ambi moves to the App Store.
+- History, workout and sport limits (Free = Food + 2 sports), and whether Free may swap a sport later (`FREE_CAN_SWAP`): `src/services/plan.js`.
+- Ads: every ad spot goes through `src/services/ads.js`. Today it shows OMEGA's own "Go Pro" card. Swap in a real ad network there when OMEGA moves to the App Store.
 - AI model: Supabase secret `AI_MODEL` (default `claude-opus-5-5`). A cheaper model such as `claude-haiku-5-5` cuts the cost a lot; test it on real meals first.

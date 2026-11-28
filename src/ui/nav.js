@@ -3,13 +3,14 @@ import { ic } from '../lib/icons.js';
 
 // Screen registry: R = full pages, SH = bottom sheets, ACT = tap handlers, INP = typing handlers, CHG = change handlers.
 export const R = {}, SH = {}, ACT = {}, INP = {}, CHG = {};
-export const TABS = ['food', 'gym', 'runs', 'cal', 'settings'];
-const TAB_IC = { food: 'food', gym: 'gym', runs: 'run', cal: 'cal', settings: 'set' };
-const TAB_LABEL = { food: 'Food', gym: 'Gym', runs: 'Runs', cal: 'Calendar', settings: 'Settings' };
-export const TAB_OF = { boot: 'food', login: 'food', onboard: 'food', food: 'food', gym: 'gym', gymActive: 'gym', gymEdit: 'gym', runs: 'runs', cal: 'cal', calDay: 'cal', settings: 'settings' };
-const DOMAIN = { boot: 'neutral', login: 'neutral', onboard: 'food', food: 'food', gym: 'gym', gymActive: 'gym', gymEdit: 'gym', runs: 'run', cal: 'cal', calDay: 'cal', settings: 'neutral' };
-const AUTH = new Set(['boot', 'login', 'onboard']);
-export const DEPTH = { food: 0, gym: 0, runs: 0, cal: 0, settings: 0, gymActive: 1, gymEdit: 1, calDay: 1 };
+// Train holds every tracked sport (Gym, Runs, Swim, Bike and custom sports), with a switcher at the top.
+export const TABS = ['food', 'train', 'cal', 'settings'];
+const TAB_IC = { food: 'food', train: 'train', cal: 'cal', settings: 'set' };
+const TAB_LABEL = { food: 'Food', train: 'Train', cal: 'Calendar', settings: 'Settings' };
+export const TAB_OF = { boot: 'food', login: 'food', pickSports: 'food', onboard: 'food', food: 'food', gym: 'train', gymActive: 'train', gymEdit: 'train', runs: 'train', swim: 'train', bike: 'train', custom: 'train', cal: 'cal', calDay: 'cal', settings: 'settings' };
+export const DOMAIN = { boot: 'neutral', login: 'neutral', pickSports: 'neutral', onboard: 'food', food: 'food', gym: 'gym', gymActive: 'gym', gymEdit: 'gym', runs: 'run', swim: 'swim', bike: 'bike', custom: 'gold', cal: 'cal', calDay: 'cal', settings: 'neutral' };
+const AUTH = new Set(['boot', 'login', 'pickSports', 'onboard']);
+export const DEPTH = { food: 0, gym: 0, runs: 0, swim: 0, bike: 0, custom: 0, cal: 0, settings: 0, gymActive: 1, gymEdit: 1, calDay: 1 };
 const EASE = 'cubic-bezier(.2,.8,.2,1)', SHEET = 'cubic-bezier(.32,.72,0,1)';
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TRANS = {
@@ -48,9 +49,11 @@ export function mount(node) {
   root.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 }
 
-export function setTab(tab) {
+export function setTab(tab, screen) {
   const i = TABS.indexOf(tab);
-  root.dataset.tab = tab; root.style.setProperty('--ti', i);
+  root.dataset.tab = tab; root.style.setProperty('--ti', i); root.style.setProperty('--tn', TABS.length);
+  // The tab's color: Food orange, Train in the current sport's color, the rest neutral.
+  root.dataset.tabc = tab === 'train' ? DOMAIN[screen] : tab;
   tabs.forEach((t, j) => { t.classList.toggle('on', j === i); if (j === i) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
 }
 export function setLook(look) {
@@ -68,7 +71,7 @@ export function show(id, kind = 'none', origin) {
   page.className = 'page current'; page.dataset.screen = id; page.dataset.domain = DOMAIN[id];
   page.innerHTML = R[id]();
   vp.appendChild(page);
-  setTab(TAB_OF[id]);
+  setTab(TAB_OF[id], id);
   root.classList.toggle('auth', AUTH.has(id));
   if (old) { old.classList.remove('current'); old.setAttribute('aria-hidden', 'true'); old.inert = true; }
   if (!old || kind === 'none' || reduced) { if (old) old.remove(); return page; }

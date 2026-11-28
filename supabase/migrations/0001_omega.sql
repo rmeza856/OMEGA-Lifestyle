@@ -1,4 +1,4 @@
--- Ambi database. Paste this whole file into Supabase > SQL Editor and press Run (safe to run again).
+-- OMEGA Lifestyle database. Paste this whole file into Supabase > SQL Editor and press Run (safe to run again).
 
 -- 1. Profiles: one row per account. "plan" is free or pro. People can read their own plan but never change it;
 --    it only changes through redeem_code() below or by you in the Table Editor.
@@ -86,7 +86,7 @@ end $$;
 revoke all on function public.redeem_code(text) from public, anon;
 grant execute on function public.redeem_code(text) to authenticated;
 
--- 4. AI usage, for the daily scan limit (3 a day on Free). Written by the "ambi" edge function.
+-- 4. AI usage, for the daily scan limit (3 a day on Free). Written by the "omega" edge function.
 create table if not exists public.ai_usage (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,

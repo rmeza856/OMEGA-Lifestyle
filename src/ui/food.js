@@ -8,6 +8,7 @@ import { adSlot } from '../services/ads.js';
 import { prepImage } from '../services/image.js';
 import { app } from '../services/app.js';
 import { openPro } from './pro.js';
+import { sportOf, sportByGoalKey, goalOf, setGoal } from '../data/sports.js';
 
 const RING_C = 2 * Math.PI * 68;
 export const goodChip = t => `<span class="good-chip">${ic('check', 13, 3)}${t}</span>`;
@@ -17,26 +18,26 @@ export function goalMenu(cls = '') {
   return `<div class="goal-menu${cls}" role="menu" aria-label="Goal">${['maint', 'cut', 'bulk'].map(m => `<button class="gm-item${g.mode === m ? ' on' : ''}" role="menuitemradio" aria-checked="${g.mode === m}" data-act="goal-set" data-m="${m}"><span class="gm-ic">${ic(MODE[m].ic, 18, 2.4)}</span><span class="gm-t"><b>${MODE[m].name}</b><small>${ruleLong(g, m)}</small></span><span class="gm-k">${fmt(targetOf(g, m))}</span></button>`).join('')}<p class="gm-foot">Change these numbers any time in Settings.</p></div>`;
 }
 
-// Weekly lift/run goal: the same kind of quick menu as the food goal, 1 to 7 a week.
-const WEEK = { lifts: ['lift', 'lifts', 'gym'], runs: ['run', 'runs', 'run'] };
-export function weekGoalTop(k) {
-  const n = S.settings[k], [one, many] = WEEK[k];
-  return `<div class="hero-top"><button class="goal-pill" data-act="week-goal-menu" data-k="${k}" aria-haspopup="menu" aria-expanded="${S.ui.goalMenu === k}"><span class="gp-ic">${ic('target', 15, 2.4)}</span>${n} ${n === 1 ? one : many} a week${ic('down', 15, 2.4)}</button><span class="hero-rule">Weeks run Mon–Sun</span></div>${S.ui.goalMenu === k ? weekGoalMenu(k) : ''}`;
+// Weekly sport goal: the same kind of quick menu as the food goal, 1 to 7 a week.
+// Takes a sport id (lift, run, swim, bike or a custom sport); data-k is that sport's goal key.
+export function weekGoalTop(id) {
+  const sp = sportOf(id), n = goalOf(id), k = sp.goal;
+  return `<div class="hero-top"><button class="goal-pill" data-act="week-goal-menu" data-k="${k}" aria-haspopup="menu" aria-expanded="${S.ui.goalMenu === k}"><span class="gp-ic">${ic('target', 15, 2.4)}</span>${n} ${n === 1 ? sp.one : sp.many} a week${ic('down', 15, 2.4)}</button><span class="hero-rule">Weeks run Mon–Sun</span></div>${S.ui.goalMenu === k ? weekGoalMenu(k) : ''}`;
 }
 function weekGoalMenu(k) {
-  const n = S.settings[k], [, many] = WEEK[k];
-  return `<div class="goal-menu week-menu" role="menu" aria-label="${many} per week"><p class="wm-title">How many ${many} a week?</p><div class="wm-grid">${[1, 2, 3, 4, 5, 6, 7].map(x => `<button class="${x === n ? 'on' : ''}" role="menuitemradio" aria-checked="${x === n}" data-act="week-goal-set" data-k="${k}" data-n="${x}">${x}</button>`).join('')}</div><p class="gm-foot">The calendar checks off each week you reach it.</p></div>`;
+  const id = sportByGoalKey(k), sp = sportOf(id), n = goalOf(id);
+  return `<div class="goal-menu week-menu" role="menu" aria-label="${esc(sp.many)} per week"><p class="wm-title">How many ${esc(sp.many)} a week?</p><div class="wm-grid">${[1, 2, 3, 4, 5, 6, 7].map(x => `<button class="${x === n ? 'on' : ''}" role="menuitemradio" aria-checked="${x === n}" data-act="week-goal-set" data-k="${k}" data-n="${x}">${x}</button>`).join('')}</div><p class="gm-foot">The calendar checks off each week every sport reaches its goal.</p></div>`;
 }
 ACT['week-goal-menu'] = b => {
-  const k = b.dataset.k, card = b.closest('.wk-card');
+  const k = b.dataset.k;
   const open = S.ui.goalMenu !== k; closeMenus();
   if (open) { S.ui.goalMenu = k; b.closest('.hero-top').insertAdjacentHTML('afterend', weekGoalMenu(k)); b.setAttribute('aria-expanded', 'true'); }
 };
 ACT['week-goal-set'] = async b => {
-  const k = b.dataset.k, n = Number(b.dataset.n), [one, many] = WEEK[k];
-  closeMenus(); await saveSettings({ [k]: n });
+  const id = sportByGoalKey(b.dataset.k), sp = sportOf(id), n = Number(b.dataset.n);
+  closeMenus(); await setGoal(id, n);
   const pg = cur(), y = pg.scrollTop; pg.innerHTML = R[pg.dataset.screen](); pg.scrollTop = y;
-  okToast(`Goal set to ${n} ${n === 1 ? one : many} a week`);
+  okToast(`Goal set to ${n} ${n === 1 ? sp.one : esc(sp.many)} a week`);
 };
 
 R.food = () => {
@@ -125,7 +126,7 @@ function foodLog() {
   </section>
   ${adSlot('food-log')}
   <div class="log"><div class="log-hd"><span>Day</span><span>kcal</span><span>Protein</span><span>Carbs</span><span></span></div>${html}</div>
-  ${hidden ? `<div class="lock-row">${ic('lock', 20, 2)}<div><b>${hidden} older ${hidden === 1 ? 'day' : 'days'}</b><span>Your full history is part of Ambi Pro.</span></div><button class="btn btn-quiet" style="height:38px" data-act="open-pro" data-reason="history">See Pro</button></div>` : ''}`;
+  ${hidden ? `<div class="lock-row">${ic('lock', 20, 2)}<div><b>${hidden} older ${hidden === 1 ? 'day' : 'days'}</b><span>Your full history is part of OMEGA Pro.</span></div><button class="btn btn-quiet" style="height:38px" data-act="open-pro" data-reason="history">See Pro</button></div>` : ''}`;
 }
 
 // ----- today page live updates -----

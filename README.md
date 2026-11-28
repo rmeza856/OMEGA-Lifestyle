@@ -1,22 +1,28 @@
-# Ambi
+# OMEGA Lifestyle
 
-A phone app for food, lifting and running, with one calendar that shows whether you're on track. Built as an installable web app for iPhone.
+**O**ptimize **M**acros, **E**ndurance, **G**ains, **A**thletics. A phone app for food and training, with one calendar that shows whether you're on track. Built as an installable web app for iPhone (home-screen name: OMEGA).
 
 - **Food:** calories, protein and carbs against a Maintenance, Cut or Bulk target you set. Snap a meal or a nutrition label (AI reads it and asks about portions or servings), or type it in.
-- **Gym:** build workouts once, then log weight and reps with last time's numbers filled in.
-- **Runs:** date, type, miles and time, with pace worked out.
-- **Calendar:** food, lift and run dots on every day, week checks for 3 lifts and 2 runs.
-- **Settings:** goals, day or night theme, run types, backups, account.
-- **Free and Pro:** Free has 3 AI scans a day, 7 days of history, 3 workouts and an ad spot. Pro is unlocked with a code for now.
+- **Train:** every sport you track, with a switcher at the top that remembers the last one.
+  - **Gym:** build workouts once, then log weight and reps with last time's numbers filled in.
+  - **Runs:** date, type, miles and time, with pace worked out.
+  - **Swim:** Freestyle, Mixed, Drills or Open water; yards or meters; pace per 100.
+  - **Bike:** Road, Indoor, Mountain or Commute; miles and time; average mph.
+  - **Custom sports (Pro, in gold):** your own name and weekly goal, logged as sets and reps, distance and time, or duration.
+- **Sport picker** after sign-up. Food is always on. Free tracks 2 sports; Pro any number. Each sport has a weekly goal of 1–7.
+- **Calendar:** a food dot plus a dot per sport in its color (3 dots and a "+" past 4 sports); a week gets its check when every sport met its goal.
+- **Settings:** sports (plus/minus; hiding a sport keeps its data), goals, day or night theme, type lists, backups, account.
+- **Free and Pro:** Free has 3 AI scans a day, Food + 2 sports, 7 days of history, 3 workouts and an ad spot. Pro is unlocked with a code for now.
 
-See **SETUP.md** to connect it to GitHub, Supabase and Anthropic.
+See **SETUP.md** to connect it to Supabase and Anthropic.
 
 ## Development
 ```bash
 npm install
 npm run dev          # local app in demo mode (leave public/config.js blank)
 npm run build        # production build in dist/
-npx vite preview --port 4173 & node tests/smoke.mjs   # 45-step end-to-end check
+npx vite preview --port 4173 & node tests/smoke.mjs   # 84-step end-to-end check
+node tests/make-icons.mjs                             # redraw the app icons from src/lib/art.js
 ```
 
-Code map: `src/ui/` screens, `src/data/` on-device storage and sync, `src/services/` backend, plan limits, ads and photo prep, `supabase/` database SQL and the AI edge function.
+Code map: `src/ui/` screens (`train.js` is the Train tab, sport picker and custom sports; `cardio.js` the Swim, Bike and custom sport pages), `src/data/` on-device storage, sync and the sports list (`sports.js`), `src/services/` backend, plan limits, ads and photo prep, `supabase/` database SQL and the AI edge function.

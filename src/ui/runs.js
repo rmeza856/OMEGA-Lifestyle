@@ -4,10 +4,11 @@ import { R, SH, ACT, INP, cur, openSheet, closeSheet, okToast, toast } from './n
 import { ic } from '../lib/icons.js';
 import { esc, uid, todayKey, fromKey, dayLabel, WD, clock, secs, pace, fmtMi, num, MONTHS } from '../lib/util.js';
 import { goodChip, weekGoalTop } from './food.js';
+import { trainHead } from './train.js';
 
 function runWeek() {
   const wk = weekCounts(todayKey()), goal = S.settings.runs;
-  return `${weekGoalTop('runs')}<div class="wk-top"><span class="wk-big"><b>${wk.runs}</b> of ${goal} ${goal === 1 ? 'run' : 'runs'}</span>${wk.runs >= goal ? goodChip('Week goal hit') : `<span class="wk-left">${fmtMi(wk.mi)} mi this week</span>`}</div>
+  return `${weekGoalTop('run')}<div class="wk-top"><span class="wk-big"><b>${wk.runs}</b> of ${goal} ${goal === 1 ? 'run' : 'runs'}</span>${wk.runs >= goal ? goodChip('Week goal hit') : `<span class="wk-left">${fmtMi(wk.mi)} mi this week</span>`}</div>
   <div class="pips">${Array.from({ length: Math.max(goal, wk.runs) }, (_, i) => `<i class="${i < wk.runs ? 'on' : ''}"></i>`).join('')}</div>`;
 }
 // Times can be typed as 29:45, 1:05:30, or plain minutes like 30.
@@ -21,7 +22,7 @@ R.runs = () => {
   const f = S.ui.runForm || (S.ui.runForm = { date: todayKey(), type: S.settings.runTypes[0] || 'Easy', mi: '', t: '' });
   if (!S.settings.runTypes.includes(f.type)) f.type = S.settings.runTypes[0] || 'Easy';
   const p = pace(num(f.mi), parseTime(f.t));
-  return `<header class="ah"><div class="ah-row"><div><h1>Runs</h1><p class="ah-sub">This week</p></div></div></header>
+  return `${trainHead('run')}
   <div class="pg">
     <section class="card wk-card" data-k="rweek">${runWeek()}</section>
     <section class="card run-form">
