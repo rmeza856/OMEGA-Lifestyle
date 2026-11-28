@@ -401,6 +401,7 @@ body { font: 400 15px/1.4 var(--f-ui); -webkit-font-smoothing: antialiased; touc
 .screen .backdrop { position: absolute; inset: 0; background: var(--a-scrim); opacity: 0; transition: opacity .4s; }
 .screen .sheet-layer.open .backdrop { opacity: 1; }
 .screen .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100% - var(--safe-t) - 14px); overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; padding: 8px 16px calc(var(--safe-b) + 22px); border-radius: 30px 30px 0 0; background: var(--a-s1); box-shadow: 0 -24px 60px var(--a-shadow); transform: translateY(104%); transition: transform .56s cubic-bezier(.32, .72, 0, 1); }
+.screen .sheet > * { flex-shrink: 0; }
 .screen .sheet::-webkit-scrollbar { display: none; }
 .screen .sheet-layer.open .sheet { transform: none; }
 .screen .sheet-layer.instant .sheet, .screen .sheet-layer.instant .backdrop { transition: none; }
