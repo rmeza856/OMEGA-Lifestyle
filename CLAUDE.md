@@ -5,14 +5,15 @@ Personal fitness app for iPhone, built as an installable web app (PWA). The owne
 ## Where everything is
 - **GitHub repo:** https://github.com/rmeza856/OMEGA-Lifestyle. `main` = live code. `claude/omega-app` = same commit (the first push). Claude has push access.
 - **Live app (demo mode):** https://rmeza856.github.io/OMEGA-Lifestyle/. Every push to `main` rebuilds and republishes through `.github/workflows/deploy.yml` (GitHub Pages, source "GitHub Actions"). Cloud sessions can't open github.io; check deploys through the public Actions API (`https://api.github.com/repos/rmeza856/OMEGA-Lifestyle/actions/runs`).
-- **Demo on claude.ai (owner's artifact):** https://claude.ai/artifact/JopiZdHmRkCT6bXc1Q1Ghx. To update it: `npx vite build --config vite.preview.config.js`, then publish an HTML page that links `assets/index-*.css`, sets `window.AMBI_CONFIG = {}`, contains `<div id="app" class="screen" data-look="night" data-tab="food"></div>`, and loads `assets/index-*.js` as a module. Pass that artifact URL as `url`.
+- **Demo on claude.ai (owner's artifact):** https://claude.ai/artifact/JopiZdHmRkCT6bXc1Q1Ghx (updated with the OMEGA rename and sports). To update it: `npx vite build --config vite.preview.config.js`, then publish an HTML page that links `assets/index-*.css`, sets `window.OMEGA_CONFIG = {}`, contains `<div id="app" class="screen" data-look="night" data-tab="food"></div>`, and loads `assets/index-*.js` as a module, with the `assets/` files (including `browser-*.js`) in `files` and the old hashed files set to `null`. Pass that artifact URL as `url`.
+- **Payments plan (step 1 mockup):** https://claude.ai/artifact/QpNekRPp7JcyRPtifACrhv: Stripe now, App Store later, paywall / receipt / Settings › Plan mockups, upgrade spots, pricing check with a calculator, launch checklist, and open questions for the owner.
+- **Branch:** the rename and sports work is on `claude/great-davinci-futfsu`, not yet merged to `main` (merging publishes it to GitHub Pages).
 - **Original design mockup and plan page:** https://claude.ai/artifact/Kegnx7aNZZghcEemKBaJby
 - **Not set up yet:** Supabase project, Anthropic API key. `public/config.js` is blank, so the live app runs in demo mode. Owner's steps are in SETUP.md.
 
-## Name and logo (decided)
-- **OMEGA Lifestyle**: **O**ptimize **M**acros, **E**ndurance, **G**ains, **A**thletics. Show "OMEGA Lifestyle" in the app. Use **OMEGA** as the home-screen name (manifest `short_name` and `apple-mobile-web-app-title`), because iOS cuts off longer names.
-- The code still says **Ambi**. Rename it in index.html, vite.config.js (manifest), src/ui/auth.js, src/ui/pro.js, src/services/ads.js, src/ui/settings.js ("Ambi 1.0"), SETUP.md, README.md, tests/smoke.mjs. Also change the demo Pro code AMBI-DEMO (src/services/backend.js) to OMEGA-DEMO and the IndexedDB name in src/data/db.js (nobody has real data yet).
-- **Logo:** use the **Rounded Segments** mark, `brand/omega-mark-rounded.png`: an omega made of three thick rounded segments with gaps (orange arc on top, blue left leg, green right leg) on a dark rounded tile. `brand/omega-lockup.png` is the full lockup with wordmark and tagline. Redraw the mark as SVG and replace the track-lane mark: `appIcon()` and `laneArt()` in src/lib/art.js (rethink the lane background on the login screen), the icon PNGs via `node tests/make-icons.mjs`, and the favicon.
+## Name and logo (done)
+- **OMEGA Lifestyle**: **O**ptimize **M**acros, **E**ndurance, **G**ains, **A**thletics. "OMEGA Lifestyle" in the app, **OMEGA** as the home-screen name. Renamed everywhere: demo Pro code `OMEGA-DEMO`, IndexedDB `omega`, localStorage `omega.*`, `window.OMEGA_CONFIG` (main.js still accepts `AMBI_CONFIG`), edge function `omega` (supabase/functions/omega), migration `0001_omega.sql`. Backups with `app: 'ambi'` still restore.
+- **Logo:** the **Rounded Segments** mark (`brand/omega-mark-rounded.png`) is redrawn as SVG in `src/lib/art.js` (`omegaMark()`, `appIcon()`, logo colors in `LOGO`); the login background is `omegaArt()` (large faint segments). Icons and favicon come from `node tests/make-icons.mjs`.
 - **Do not change the app's colors to match the logo.** Keep food orange #E76624, lift violet #9887EF (day #8B7AE8), run aqua #00A888 (day #00A383) and good green #0AAC23. The logo keeps its own colors.
 
 ## Updates so far (built and working)
@@ -25,36 +26,24 @@ Personal fitness app for iPhone, built as an installable web app (PWA). The owne
 7. **Settings:** day/night theme switch, goal numbers, hit windows, weekly lift and run goals (1–7), run types, backup export and restore, log out, delete account.
 8. **Weekly goals:** lifts and runs, 1 to 7 a week, from a menu on the Gym and Runs week cards (same style as the food goal menu) or Settings steppers.
 9. **Free vs Pro:** Free = 3 AI scans a day (enforced on the server), last 7 days of food log, current month of calendar, 3 saved workouts, an ad slot on Log and Calendar (a "Go Pro" house ad for now). Pro = unlimited (fair-use cap 100 scans a day; see pricing below, it must come down), no ads. Pro is unlocked with promo codes; there are no payments yet.
-10. **Backend (written and tested, not deployed):** `supabase/migrations/0001_ambi.sql` (profiles with plan, synced records, promo codes with `redeem_code()`, AI usage counting; RLS tested on a real Postgres) and `supabase/functions/ambi/index.ts` (Claude photo/label/text estimates, daily limits, delete account; tested against mocked Supabase and Claude only, **not yet against the real Claude API**).
+10. **Backend (written and tested, not deployed):** `supabase/migrations/0001_omega.sql` (profiles with plan, synced records, promo codes with `redeem_code()`, AI usage counting; RLS tested on a real Postgres) and `supabase/functions/omega/index.ts` (Claude photo/label/text estimates, daily limits, delete account; tested against mocked Supabase and Claude only, **not yet against the real Claude API**).
 11. Published to GitHub and live on GitHub Pages in demo mode.
-12. Tests: `node tests/smoke.mjs` runs 50 end-to-end steps on an iPhone-sized screen in demo mode, all passing.
+12. Tests: `node tests/smoke.mjs` runs 84 end-to-end steps on an iPhone-sized screen in demo mode, all passing.
+13. **Rename and logo** (see above).
+14. **Sports plan:** tab bar Food · Train · Calendar · Settings. Train holds every tracked sport with a switcher that remembers the last sport (localStorage `omega.sport`); Gym and Runs moved inside unchanged. Swimming (Freestyle/Mixed/Drills/Open water, yards or meters with a unit pill, pace per 100) and Biking (Road/Indoor/Mountain/Commute, miles, average mph), each with a 1–7 weekly goal and editable type lists in Settings. Sport picker after sign-up (before goals); Food always on; Free = Food + 2 sports, a 3rd opens the paywall; Free may swap (`FREE_CAN_SWAP` in plan.js, defaulted to yes, owner to confirm). Settings › Sports with plus/minus (minus hides, data kept). Custom sports (Pro, gold): name, weekly goal, logged as sets and reps, distance and time, or duration; deleting one also deletes its sessions after a confirm. Calendar: food dot plus one dot per sport (3 dots and a "+" past 4 sports), week check when every tracked sport met its goal, a day-view card per sport. Records `swim`, `bike`, `activity`; migration `0002_sports.sql` (tested on Postgres 16). Colors: swim #3FD2E3 / day #0A74A8, bike #B51F9E / day #8A1A5E (text ink #D454BE at night), gold #E6B731 / day #8C6200, checked together with the dataviz palette validator (all pairs pass colorblind separation in both themes; at night swim and gold sit above the chart lightness band on purpose, since gold only stays distinct from the food orange when much lighter).
 
 ## What to do next
-The owner wants **building to start now** on step 2. Only step 1 (payments and Pro) stays a mockup with ideas, not code. Do both in the next session: build step 2, and present step 1 as a mockup (either order; ask the owner if unsure).
-
-### 1. Payments and Pro: mockup and ideas only (do not build this part)
-The owner's request: "tell me as a mockup how we should proceed to collect payment, how the menus for the premium plan should look and anything else before we go live." Make it a visual mockup (screens plus a short plan) and include:
-- **How to collect payment.** Recommended: **Stripe now, on the web app** (Stripe Checkout for the purchase, Stripe Customer Portal for cancel and card changes, a Stripe webhook into a Supabase edge function that sets `profiles.plan = 'pro'` with `pro_source = 'stripe'`). The owner keeps about 97%. **App Store later:** wrap the same app with Capacitor, sell through Apple in-app purchase via RevenueCat, and keep one plan field for both. Apple keeps 15% under its Small Business Program, and needs a $99/year developer account. Check Apple's current rules for linking to web checkout before relying on them.
-- **Premium menus:** paywall sheet (monthly and yearly side by side, yearly preselected with "save X%"), upgrade spots (scan limit reached, locked history, 3rd sport, custom sports, removing pages, ads), the Plan section in Settings (current plan, renewal date, manage or cancel, restore purchase, enter a code), and a receipt/confirmation screen.
-- **Pricing:** show the math below and the recommendation.
-- **Before going live:** the checklist below.
-
-### 2. Rename, logo and the sports plan: BUILD THIS NOW
-- Rename to OMEGA Lifestyle and swap in the logo (see above).
-- **Tab bar becomes Food · Train · Calendar · Settings.** Train holds every tracked sport, with a switcher at the top that remembers the last sport. Gym and Runs move inside Train unchanged.
-- **New sports, Swimming and Biking,** follow the Runs pattern. Swim: Freestyle, Mixed, Drills, Open water; yards (meters optional); pace per 100. Bike: Road, Indoor, Mountain, Commute; miles; average mph. Each has a weekly goal of 1–7.
-- **Sport picker after sign-up,** before the goals screen. Food is always on. **Free = Food + 2 sports. Pro = any number, changeable any time.** Picking a 3rd sport on Free opens the paywall. Ask the owner whether Free may swap one of its 2 sports later (recommended yes).
-- **Settings › Sports:** plus/minus per sport. Minus hides the sport from Train and the calendar but keeps its data.
-- **Custom sports (Pro, shown in gold):** name, weekly goal, and how it's logged (sets and reps, distance and time, or duration).
-- **Calendar:** food dot plus a dot per tracked sport in its color. With more than 4 sports, show 3 dots and a "+". A week gets its check when every tracked sport met its goal.
-- **Colors:** choose swim, bike and gold so they stay distinct from orange, violet and aqua for colorblind users in both themes. Check with the dataviz skill's palette validator. Gold must not read as the food orange.
-- **Data:** new record kinds (for example `swim`, `bike`, `sport`, `activity`) with a new migration `supabase/migrations/0002_sports.sql` updating the `records.kind` CHECK. Store chosen sports in settings (`sports: ['lift', 'run']`, the default for existing users). Enforce the Free limit in `src/services/plan.js`.
-- Extend `tests/smoke.mjs`. Show the owner screenshots when done.
+Steps 1 and 2 are done: step 2 is built (on the branch above), step 1 is the payments mockup artifact. Waiting on the owner:
+- **Decisions** (listed at the end of the payments mockup): prices ($18.99 a month + $139.99 a year recommended, or $9.99 + $79.99; never $9.99 a month with $140 a year, since yearly would cost more than 12 months); Pro scan cap (15 a day recommended); whether Free may swap sports (built as yes); whether "hide pages" becomes a Pro perk.
+- **Merge** `claude/great-davinci-futfsu` into `main` when the owner is happy with the screenshots or the claude.ai demo.
 
 ### 3. Connect real accounts (with the owner, following SETUP.md)
-Supabase project, SQL, edge function, `ANTHROPIC_API_KEY` secret, then fill `public/config.js`. **Run a real photo scan and a real label scan first**, since the Claude call has only been tested with mocks.
+Supabase project, both SQL files (`0001_omega.sql`, then `0002_sports.sql`), the edge function named `omega`, `ANTHROPIC_API_KEY` secret, then fill `public/config.js`. **Run a real photo scan and a real label scan first**, since the Claude call has only been tested with mocks.
 
-## Pricing analysis (for the mockup)
+### 4. Payments (after step 3 and the owner's decisions)
+Build what the mockup shows: Stripe Checkout + Customer Portal + a webhook edge function setting `profiles.plan` / `pro_source = 'stripe'` / a renewal date (needs new profile columns), the paywall sheet, receipt screen and Settings › Plan. Lower `PRO_DAILY_SCANS` and `LIMITS.pro`. Then the launch checklist.
+
+## Pricing analysis (used in the mockup)
 Owner's idea: **$18.99 a month** (they also wrote "99$ a month", which probably means $9.99) and **$140 a year**. Confirm what they meant.
 - **AI cost:** about 1–2¢ per scan with Claude Opus 5.5 ($4 / $20 per million tokens; one shrunk photo plus a short answer). Typical user, 3 scans a day: about $0.90–1.80 a month. Heavy user, 10 a day: about $3–6 a month. A user at today's Pro cap of **100 a day: about $30–60 a month, which loses money on every plan.**
 - **Take-home per subscriber per month:**
@@ -69,7 +58,7 @@ Owner's idea: **$18.99 a month** (they also wrote "99$ a month", which probably 
 - **Free tier cost:** a free user scanning 3 times a day costs about $0.90–1.80 a month on Opus, which ads won't cover. Before launching Free publicly, test Claude Haiku 5.5 for free-tier scans (about 40 times cheaper) or lower the free limit. Which model to use is the owner's call after a side-by-side test on real meals.
 - **Other running costs:** Supabase is free until real traffic (then about $25/month for Pro, which also stops the pause after a week of inactivity). Apple Developer is $99/year if and when the app goes to the App Store.
 
-## Before going live (checklist for the mockup)
+## Before going live (checklist, also in the mockup)
 - **Password reset** ("Forgot password?") isn't built. Needed for real users. Turn email confirmation back on with a real email sender (Supabase on the free plan only emails the project owner).
 - Privacy policy and terms pages, and a "not medical advice" note for nutrition estimates.
 - Support email, and a way to report a bad AI estimate.
@@ -81,8 +70,9 @@ Owner's idea: **$18.99 a month** (they also wrote "99$ a month", which probably 
 
 ## How the code works
 - Vite + plain JavaScript modules (no framework). `npm install`, `npm run dev`, `npm run build`, `npx vite preview --port 4173`, then `node tests/smoke.mjs`.
+- `src/ui/train.js`: Train switcher (`trainHead()`), last-sport memory, the sports list (Settings and the "+" sheet), custom sport editor, and the first-run sport picker (`pickSports` screen). `src/ui/cardio.js`: Swim, Bike and custom sport pages from one template. `src/data/sports.js`: the sport registry (`SPORTS`, `sportOf()`, `tracked()`, goals, `itemsOn()`, `weekCount()`, `weekDone()`).
 - `src/ui/nav.js`: screen engine. Screens register render functions in `R` (pages, return HTML strings) and `SH` (bottom sheets), and handlers in `ACT` (taps via `data-act`), `INP` (`data-in`) and `CHG` (`data-change`). `show(id, transition)` animates between screens. `TAB_OF`, `DOMAIN` and `DEPTH` describe each screen. A new page needs entries in those maps and in `TABS`.
 - `src/data/model.js`: in-memory state `S`, defaults, goal and hit logic, selectors. `src/data/db.js`: IndexedDB (Dexie) records `{id, kind, data, deleted, dirty}`. `src/data/actions.js`: writes. `src/data/sync.js`: pushes dirty records and pulls newer ones from the Supabase `records` table (last write wins).
-- `src/services/backend.js`: `demo` (all local, sample AI answers) and `live` (Supabase), with the same interface. `public/config.js` decides which runs. `plan.js` holds the Free/Pro limits, `ads.js` all ad slots, `image.js` photo shrinking.
-- `supabase/functions/ambi/index.ts`: single-file edge function (photo, text, usage, delete_account). Uses `@anthropic-ai/sdk` 1.14.0, the model from the `AI_MODEL` env (default `claude-opus-5-5`), structured JSON output, server-side refusal fallback (not for Haiku), and quotas from `FREE_DAILY_SCANS` / `PRO_DAILY_SCANS`.
+- `src/services/backend.js`: `demo` (all local, sample AI answers) and `live` (Supabase), with the same interface. `public/config.js` decides which runs. `plan.js` holds the Free/Pro limits (including sports: Free 2), `ads.js` all ad slots, `image.js` photo shrinking.
+- `supabase/functions/omega/index.ts`: single-file edge function (photo, text, usage, delete_account). Uses `@anthropic-ai/sdk` 1.14.0, the model from the `AI_MODEL` env (default `claude-opus-5-5`), structured JSON output, server-side refusal fallback (not for Haiku), and quotas from `FREE_DAILY_SCANS` / `PRO_DAILY_SCANS`.
 - Styles: `src/styles.css`, with tokens on `.screen` and `[data-look="day"]` overrides. Each page, card and sheet gets its accent color from `data-domain`.
