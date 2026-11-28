@@ -1,0 +1,339 @@
+import { S, MODE, targetOf, ruleShort, ruleLong, foodStatus, totalsOn, entriesOn, loggedDays, recents, daysAgo } from '../data/model.js';
+import { upsert, remove, saveSettings } from '../data/actions.js';
+import { R, SH, ACT, CHG, INP, cur, show, openSheet, closeSheet, renderSheet, sheetEl, swapIn, toast, okToast, countTo, closeMenus } from './nav.js';
+import { ic } from '../lib/icons.js';
+import { fmt, esc, uid, todayKey, fromKey, dayLabel, longDay, timeLabel, weekStart, addDays, MO, frac, num } from '../lib/util.js';
+import { isPro, limits, scansLeft } from '../services/plan.js';
+import { adSlot } from '../services/ads.js';
+import { prepImage } from '../services/image.js';
+import { app } from '../services/app.js';
+import { openPro } from './pro.js';
+
+const RING_C = 2 * Math.PI * 68;
+export const goodChip = t => `<span class="good-chip">${ic('check', 13, 3)}${t}</span>`;
+
+export function goalMenu(cls = '') {
+  const g = S.settings;
+  return `<div class="goal-menu${cls}" role="menu" aria-label="Goal">${['maint', 'cut', 'bulk'].map(m => `<button class="gm-item${g.mode === m ? ' on' : ''}" role="menuitemradio" aria-checked="${g.mode === m}" data-act="goal-set" data-m="${m}"><span class="gm-ic">${ic(MODE[m].ic, 18, 2.4)}</span><span class="gm-t"><b>${MODE[m].name}</b><small>${ruleLong(g, m)}</small></span><span class="gm-k">${fmt(targetOf(g, m))}</span></button>`).join('')}<p class="gm-foot">Change these numbers any time in Settings.</p></div>`;
+}
+
+// Weekly lift/run goal: the same kind of quick menu as the food goal, 1 to 7 a week.
+const WEEK = { lifts: ['lift', 'lifts', 'gym'], runs: ['run', 'runs', 'run'] };
+export function weekGoalTop(k) {
+  const n = S.settings[k], [one, many] = WEEK[k];
+  return `<div class="hero-top"><button class="goal-pill" data-act="week-goal-menu" data-k="${k}" aria-haspopup="menu" aria-expanded="${S.ui.goalMenu === k}"><span class="gp-ic">${ic('target', 15, 2.4)}</span>${n} ${n === 1 ? one : many} a week${ic('down', 15, 2.4)}</button><span class="hero-rule">Weeks run Mon–Sun</span></div>${S.ui.goalMenu === k ? weekGoalMenu(k) : ''}`;
+}
+function weekGoalMenu(k) {
+  const n = S.settings[k], [, many] = WEEK[k];
+  return `<div class="goal-menu week-menu" role="menu" aria-label="${many} per week"><p class="wm-title">How many ${many} a week?</p><div class="wm-grid">${[1, 2, 3, 4, 5, 6, 7].map(x => `<button class="${x === n ? 'on' : ''}" role="menuitemradio" aria-checked="${x === n}" data-act="week-goal-set" data-k="${k}" data-n="${x}">${x}</button>`).join('')}</div><p class="gm-foot">The calendar checks off each week you reach it.</p></div>`;
+}
+ACT['week-goal-menu'] = b => {
+  const k = b.dataset.k, card = b.closest('.wk-card');
+  const open = S.ui.goalMenu !== k; closeMenus();
+  if (open) { S.ui.goalMenu = k; b.closest('.hero-top').insertAdjacentHTML('afterend', weekGoalMenu(k)); b.setAttribute('aria-expanded', 'true'); }
+};
+ACT['week-goal-set'] = async b => {
+  const k = b.dataset.k, n = Number(b.dataset.n), [one, many] = WEEK[k];
+  closeMenus(); await saveSettings({ [k]: n });
+  const pg = cur(), y = pg.scrollTop; pg.innerHTML = R[pg.dataset.screen](); pg.scrollTop = y;
+  okToast(`Goal set to ${n} ${n === 1 ? one : many} a week`);
+};
+
+R.food = () => {
+  const log = S.ui.foodView === 'log';
+  return `<header class="ah"><div class="ah-row">
+    <div><h1>Food</h1><p class="ah-sub" data-k="fsub">${log ? 'Past days' : longDay(new Date())}</p></div>
+    <div class="seg" data-v="${S.ui.foodView}"><span class="seg-thumb"></span><button data-act="food-view" data-v="today">Today</button><button data-act="food-view" data-v="log">Log</button></div>
+  </div></header>
+  <div class="pg food-body">${log ? foodLog() : foodToday()}</div>`;
+};
+
+function todayLine(t) {
+  const g = S.settings, s = foodStatus(t), target = targetOf(g);
+  if (!t.n) return `<span>Nothing logged yet today.</span>`;
+  if (s.hit) { const d = t.kcal - target; return `${goodChip('On track today')}<span>${Math.abs(d) < 5 ? 'Right on your target' : `${fmt(Math.abs(d))} kcal ${d > 0 ? 'over' : 'under'} your target`}</span>`; }
+  const kLeft = target - t.kcal, pLeft = (g.protein || 0) - t.p, prot = pLeft > 0 ? `<b>${fmt(pLeft)} g</b> protein` : '';
+  if (g.mode === 'cut') return kLeft < 0 ? `<span><b>${fmt(-kLeft)} kcal</b> over your target</span>` : `<span>Up to <b>${fmt(kLeft)} kcal</b> left${prot ? ` · ${prot} to go` : ''}</span>`;
+  if (g.mode === 'bulk') { const q = []; if (kLeft > 0) q.push(`<b>${fmt(kLeft)} kcal</b>`); if (prot) q.push(prot); return q.length ? `<span>At least ${q.join(' and ')} to go</span>` : `<span>${s.reason}</span>`; }
+  if (kLeft < -g.kWin) return `<span><b>${fmt(-kLeft)} kcal</b> over your target</span>`;
+  const q = []; if (kLeft > g.kWin) q.push(`<b>${fmt(kLeft)} kcal</b>`); if (prot) q.push(prot);
+  return q.length ? `<span>${q.join(' and ')} to go</span>` : `<span>${s.reason}</span>`;
+}
+function macroRow(label, k, v, goal) {
+  if (!goal) return `<div class="macro"><div class="macro-top"><span class="macro-label">${label}</span><span class="macro-val nogoal"><b data-k="${k}">${fmt(v)}</b> g</span></div><span class="bar nogoal"><span class="bar-fill" data-bar="${k}" style="width:0%"></span></span></div>`;
+  return `<div class="macro"><div class="macro-top"><span class="macro-label">${label}</span><span class="macro-val"><b data-k="${k}">${fmt(v)}</b> / ${fmt(goal)} g</span></div>
+  <span class="bar"><span class="bar-fill" data-bar="${k}" style="width:${(Math.min(1, v / goal) * 100).toFixed(1)}%"></span></span></div>`;
+}
+const SRC = { photo: ['sparkles', 'Photo'], label: ['scan', 'Label'], typed: ['pencil', 'Typed'], recent: ['recent', 'Recent'], ai: ['sparkles', 'Typed'] };
+function entryRow(e, isNew) {
+  const [i, l] = SRC[e.src] || SRC.typed;
+  return `<li><button class="entry${isNew ? ' row-in' : ''}" data-act="entry" data-id="${e.id}"><span class="thumb">${e.thumb ? `<img src="${e.thumb}" alt="">` : ic(e.src === 'recent' ? 'recent' : 'pencil', 18)}</span>
+  <span class="entry-main"><b>${esc(e.name)}</b><small>${timeLabel(e.ts)} · ${ic(i, 12, 2.2)}${l}${e.note ? ` · ${esc(e.note)}` : ''}</small></span>
+  <span class="entry-nums"><b>${fmt(e.kcal)}</b><small>${fmt(e.p)} P · ${fmt(e.c)} C</small></span></button></li>`;
+}
+function snapButton() {
+  if (!isPro() && scansLeft() <= 0) return `<button class="btn btn-accent" data-act="open-pro" data-reason="limit">${ic('camera', 19)}Snap a meal</button>`;
+  return `<label class="btn btn-accent" for="snap-file">${ic('camera', 19)}Snap a meal</label>`;
+}
+export const fileInput = id => `<input type="file" id="${id}" accept="image/*" data-change="snap" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">`;
+
+function foodToday() {
+  const k = todayKey(), t = totalsOn(k), g = S.settings, target = targetOf(g) || 1, pk = Math.min(1, t.kcal / target), hit = t.n && foodStatus(t).hit;
+  const list = entriesOn(k).slice().reverse();
+  const left = scansLeft();
+  return `<section class="card hero${hit ? ' is-hit' : ''}">
+    <div class="hero-top"><button class="goal-pill" data-act="goal-menu" aria-haspopup="menu" aria-expanded="${!!S.ui.goalMenu}"><span class="gp-ic">${ic(MODE[g.mode].ic, 15, 2.6)}</span>${MODE[g.mode].name}${ic('down', 15, 2.4)}</button><span class="hero-rule">${ruleShort(g)}</span></div>
+    ${S.ui.goalMenu ? goalMenu() : ''}
+    <div class="hero-row">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 160 160" width="152" height="152" aria-hidden="true"><circle class="ring-track" cx="80" cy="80" r="68"/><circle class="ring-fill" data-ring cx="80" cy="80" r="68" transform="rotate(-90 80 80)" stroke-dasharray="${RING_C.toFixed(2)}" style="stroke-dashoffset:${(RING_C * (1 - pk)).toFixed(2)}"/></svg>
+        <div class="ring-center"><b class="ring-num" data-k="kcal">${fmt(t.kcal)}</b><span>of ${fmt(targetOf(g))} kcal</span></div>
+      </div>
+      <div class="macros">${macroRow('Protein', 'p', t.p, g.protein)}${macroRow('Carbs', 'c', t.c, g.carbs)}</div>
+    </div>
+    <div class="hero-status" data-k="status">${todayLine(t)}</div>
+  </section>
+  <div class="actions">${snapButton()}<button class="btn btn-quiet" data-act="manual">${ic('pencil', 17)}Type it in</button></div>
+  ${fileInput('snap-file')}
+  ${isPro() ? '' : `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} free AI scans left today · <button data-act="open-pro" data-reason="scans">Get more</button></p>`}
+  <div class="list-head"><span>Today</span><span data-k="count">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span></div>
+  ${list.length ? `<ul class="entries" data-k="entries">${list.map(e => entryRow(e)).join('')}</ul>` : `<div class="empty"><b>Nothing logged yet</b>Snap a photo of your meal or a nutrition label, or type it in.</div>`}`;
+}
+
+function weekLabel(k) {
+  const ws = weekStart(k), thisW = weekStart(todayKey());
+  if (ws === thisW) return 'This week';
+  if (ws === addDays(thisW, -7)) return 'Last week';
+  const t = fromKey(ws); return `Week of ${MO[t.getMonth()]} ${t.getDate()}`;
+}
+function foodLog() {
+  const today = todayKey(), days = loggedDays().filter(k => k < today);
+  if (!days.length) return `<div class="empty"><b>No past days yet</b>Each day moves here after midnight, with its calories, protein and carbs.</div>`;
+  const maxAge = limits().logDays, visible = days.filter(k => daysAgo(k) <= maxAge), hidden = days.length - visible.length;
+  const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 7));
+  const pips = last7.map(k => { const t = totalsOn(k); return { k, s: t.n ? (foodStatus(t).hit ? 'hit' : 'miss') : 'none', t }; });
+  const logged = pips.filter(p => p.s !== 'none'), n = logged.length || 1;
+  const avg = f => logged.reduce((a, p) => a + p.t[f], 0) / n;
+  const row = k => { const t = totalsOn(k), s = foodStatus(t);
+    return `<div class="log-row"><span class="log-day"><b>${dayLabel(fromKey(k))}</b>${s.hit ? '' : `<small>${s.reason}</small>`}</span><span class="num">${fmt(t.kcal)}</span><span class="num">${fmt(t.p)}</span><span class="num">${fmt(t.c)}</span><span class="st ${s.hit ? 'hit' : 'miss'}" role="img" aria-label="${s.hit ? 'Hit' : 'Missed'}">${ic(s.hit ? 'check' : 'minus', 12, 3.2)}</span></div>`; };
+  let html = '', wk = '';
+  for (const k of visible) { const w = weekLabel(k); if (w !== wk) { html += `<div class="log-wk">${w}</div>`; wk = w; } html += row(k); }
+  return `<section class="card log-sum">
+    <div class="ls-top"><span class="ls-title">Last 7 days</span><span class="ls-hits">${pips.filter(p => p.s === 'hit').length} of 7 days hit</span></div>
+    <div class="ls-pips">${pips.map(p => `<span class="lp ${p.s === 'none' ? '' : p.s}"><i></i><small>${'SMTWTFS'[fromKey(p.k).getDay()]}</small></span>`).join('')}</div>
+    <div class="ls-grid"><div><b>${fmt(avg('kcal'))}</b><small>avg kcal</small></div><div><b>${fmt(avg('p'))} g</b><small>avg protein</small></div><div><b>${fmt(avg('c'))} g</b><small>avg carbs</small></div></div>
+  </section>
+  ${adSlot('food-log')}
+  <div class="log"><div class="log-hd"><span>Day</span><span>kcal</span><span>Protein</span><span>Carbs</span><span></span></div>${html}</div>
+  ${hidden ? `<div class="lock-row">${ic('lock', 20, 2)}<div><b>${hidden} older ${hidden === 1 ? 'day' : 'days'}</b><span>Your full history is part of Ambi Pro.</span></div><button class="btn btn-quiet" style="height:38px" data-act="open-pro" data-reason="history">See Pro</button></div>` : ''}`;
+}
+
+// ----- today page live updates -----
+function updateToday(newEntry) {
+  const pg = cur(); if (!pg || pg.dataset.screen !== 'food' || S.ui.foodView !== 'today') return;
+  const body = pg.querySelector('.food-body');
+  if (!pg.querySelector('[data-k="entries"]')) { body.innerHTML = foodToday(); return; }
+  pg.scrollTo({ top: 0, behavior: 'smooth' });
+  const k = todayKey(), t = totalsOn(k), g = S.settings, target = targetOf(g) || 1, hit = foodStatus(t).hit;
+  const ring = pg.querySelector('[data-ring]'); if (ring) ring.style.strokeDashoffset = (RING_C * (1 - Math.min(1, t.kcal / target))).toFixed(2);
+  [['p', g.protein], ['c', g.carbs]].forEach(([key, goal]) => { const b = pg.querySelector(`[data-bar="${key}"]`); if (b && goal) b.style.width = (Math.min(1, t[key] / goal) * 100).toFixed(1) + '%'; });
+  countTo(pg.querySelector('[data-k="kcal"]'), t.kcal); countTo(pg.querySelector('[data-k="p"]'), t.p); countTo(pg.querySelector('[data-k="c"]'), t.c);
+  pg.querySelector('[data-k="status"]').innerHTML = todayLine(t);
+  const wasHit = pg.querySelector('.hero').classList.contains('is-hit');
+  pg.querySelector('.hero').classList.toggle('is-hit', hit);
+  if (newEntry) pg.querySelector('[data-k="entries"]').insertAdjacentHTML('afterbegin', entryRow(newEntry, true));
+  const n = entriesOn(k).length; pg.querySelector('[data-k="count"]').textContent = `${n} ${n === 1 ? 'entry' : 'entries'}`;
+  if (hit && !wasHit) setTimeout(() => okToast('On track today'), 700);
+}
+async function addEntry(e) {
+  const entry = { id: uid(), date: todayKey(), ts: Date.now(), ...e };
+  await upsert('entry', entry);
+  closeSheet();
+  if (S.ui.screen !== 'food' || S.ui.foodView !== 'today') { S.ui.foodView = 'today'; show('food', 'fade'); return; }
+  setTimeout(() => updateToday(entry), 320);
+}
+export function refreshScanNote() {
+  const pg = cur(); if (!pg || pg.dataset.screen !== 'food' || S.ui.foodView !== 'today') return;
+  pg.querySelector('.food-body').innerHTML = foodToday();
+}
+
+ACT['food-view'] = b => {
+  const v = b.dataset.v; if (S.ui.foodView === v) return;
+  S.ui.foodView = v; const pg = cur();
+  pg.querySelector('.seg').dataset.v = v;
+  pg.querySelector('[data-k="fsub"]').textContent = v === 'log' ? 'Past days' : longDay(new Date());
+  swapIn(pg.querySelector('.food-body'), v === 'log' ? foodLog() : foodToday(), v === 'log' ? 24 : -24);
+};
+ACT['goal-menu'] = b => {
+  S.ui.goalMenu = !S.ui.goalMenu; const hero = cur().querySelector('.hero');
+  hero.querySelectorAll('.goal-menu').forEach(m => m.remove());
+  if (S.ui.goalMenu) hero.querySelector('.hero-top').insertAdjacentHTML('afterend', goalMenu());
+  b.setAttribute('aria-expanded', S.ui.goalMenu);
+};
+ACT['goal-set'] = async b => {
+  const m = b.dataset.m; closeMenus();
+  await saveSettings({ mode: m });
+  const pg = cur();
+  if (pg.dataset.screen === 'food') {
+    const ring = pg.querySelector('[data-ring]'), from = ring ? ring.style.strokeDashoffset : null, body = pg.querySelector('.food-body');
+    body.innerHTML = S.ui.foodView === 'log' ? foodLog() : foodToday();
+    const nr = body.querySelector('[data-ring]');
+    if (nr && from) { const to = nr.style.strokeDashoffset; nr.style.transition = 'none'; nr.style.strokeDashoffset = from; nr.getBoundingClientRect(); nr.style.transition = ''; nr.style.strokeDashoffset = to; }
+  } else { const y = pg.scrollTop; pg.innerHTML = R[pg.dataset.screen](); pg.scrollTop = y; }
+  okToast(`Goal set to ${MODE[m].name} · ${fmt(targetOf(S.settings))} kcal a day`);
+};
+
+// ----- AI photo sheet -----
+const PORTIONS = [['All of it', 1], ['¾', 0.75], ['½', 0.5], ['¼', 0.25]];
+const stepBtn = (k, d) => `<button class="nf-step" data-act="nf" data-k="${k}" data-d="${d}" aria-label="${d < 0 ? 'Less' : 'More'}">${ic(d < 0 ? 'minus' : 'plus', 14, 2.6)}</button>`;
+function photoTag(a) {
+  if (a.phase === 'scan') return `${ic('sparkles', 14, 2.2)}<span>Reading your photo…</span>`;
+  if (a.phase !== 'result') return `${ic('image', 14, 2.2)}<span>Your photo</span>`;
+  const demo = a.demo ? ' · sample' : '';
+  return a.res.kind === 'label' ? `${ic('scan', 14, 2.2)}<span>Nutrition label found${demo}</span>` : `${ic('sparkles', 14, 2.2)}<span>AI estimate${demo}</span>`;
+}
+function mealBody(a) {
+  const v = a.vals;
+  return `<div class="ai-seen"><b>${esc(a.res.name)}</b><span>${esc(a.res.description)}</span></div>
+  <div class="portion"><p class="portion-q">How much did you eat?</p><div class="opts" style="--n:4">${PORTIONS.map(([l, x]) => `<button class="chip${a.portion === x ? ' on' : ''}" data-act="portion" data-v="${x}">${l}</button>`).join('')}</div></div>
+  <div class="nf"><div class="nf-title">Nutrition estimate</div>
+    <div class="nf-row nf-cal"><span>Calories</span><span class="nf-ctl">${stepBtn('kcal', -10)}<b data-nf="kcal">${fmt(v.kcal)}</b>${stepBtn('kcal', 10)}</span></div>
+    <div class="nf-row"><span>Protein</span><span class="nf-ctl">${stepBtn('p', -1)}<b data-nf="p">${fmt(v.p)} g</b>${stepBtn('p', 1)}</span></div>
+    <div class="nf-row"><span>Carbs</span><span class="nf-ctl">${stepBtn('c', -1)}<b data-nf="c">${fmt(v.c)} g</b>${stepBtn('c', 1)}</span></div>
+    <p class="nf-foot">Portions are judged from the photo. Adjust anything that looks off.</p></div>
+  <div class="ai-note"><input id="ai-note" autocomplete="off" placeholder="Add a detail, e.g. 8 oz salmon" aria-label="Add a detail" value="${esc(a.note || '')}"><button class="lh-btn" data-act="recheck">Re-check</button></div>
+  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">Add to today</button></div>`;
+}
+function labelBody(a) {
+  const s = a.serv, r = a.res, unit = s > 1 ? 'servings' : 'serving';
+  const t = { kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s };
+  return `<div class="ai-seen"><b>${esc(r.name)}</b><span>Read from the label.${r.serving_size ? ` 1 serving is ${esc(r.serving_size)}.` : ''}${r.servings_per_container ? ` ${fmt(r.servings_per_container)} per container.` : ''}</span></div>
+  <div class="ask"><p class="ask-q">How many servings did you have?</p>
+    <div class="serv"><button class="nf-step" data-act="serv-step" data-d="-0.5" aria-label="Fewer servings">${ic('minus', 16, 2.6)}</button><div class="serv-n"><b>${frac(s)}</b><small>${unit}</small></div><button class="nf-step" data-act="serv-step" data-d="0.5" aria-label="More servings">${ic('plus', 16, 2.6)}</button></div>
+    <div class="opts" style="--n:5">${[0.5, 1, 1.5, 2, 3].map(x => `<button class="chip${x === s ? ' on' : ''}" data-act="serv" data-v="${x}">${frac(x)}</button>`).join('')}</div>
+  </div>
+  <div class="nf"><div class="nf-title">For ${frac(s)} ${unit}</div>
+    <div class="nf-row nf-cal"><span>Calories</span><b>${fmt(t.kcal)}</b></div>
+    <div class="nf-row"><span>Protein</span><b>${fmt(t.p)} g</b></div>
+    <div class="nf-row"><span>Carbs</span><b>${fmt(t.c)} g</b></div>
+    <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs</p></div>
+  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">Add to today</button></div>`;
+}
+const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
+function errorBody(a) {
+  return `<div class="ai-error"><b>${esc(a.errTitle)}</b><span>${esc(a.err)}</span></div>
+  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Try another</label><button class="btn btn-accent" data-act="manual">${ic('pencil', 17)}Type it in</button></div>`;
+}
+SH.photo = () => {
+  const a = S.ai;
+  const body = a.phase === 'scan' ? skeleton() : a.phase === 'error' ? errorBody(a) : a.res.kind === 'label' ? labelBody(a) : mealBody(a);
+  return `<div class="grabber"></div><div class="sh-head"><h2>Snap a meal</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  <div class="photo${a.phase === 'scan' ? ' scanning' : ''}"><img class="photo-img" src="${a.img}" alt="Your photo"><span class="scan"></span><span class="photo-tag">${photoTag(a)}</span></div>
+  <div class="ai-body">${body}</div>${fileInput('snap-file-2')}`;
+};
+function aiFail(r) {
+  if (r && r.error === 'offline') return ['You’re offline', 'Photo scans need a connection. You can type it in instead.'];
+  if (r && r.error === 'declined') return ['Couldn’t read that photo', 'Try a different photo, or type it in.'];
+  if (r && r.error === 'signed_out') return ['You’re signed out', 'Log in again to use photo scans.'];
+  return ['Something went wrong', 'The scan didn’t finish. Try again, or type it in.'];
+}
+async function runPhoto() {
+  const a = S.ai, token = a.token = Symbol('scan');
+  const r = await app.B.aiPhoto({ image: a.base64, mediaType: a.mediaType, note: a.note });
+  if (r && r.used != null) S.usage = { used: r.used, limit: r.limit };
+  if (S.ai !== a || a.token !== token) return;
+  if (r && r.error === 'limit') { closeSheet(); refreshScanNote(); setTimeout(() => openPro('limit'), 380); return; }
+  if (!r || r.error || !r.result) { const [t, m] = aiFail(r); Object.assign(a, { phase: 'error', errTitle: t, err: m }); }
+  else if (r.result.kind === 'not_food') Object.assign(a, { phase: 'error', errTitle: 'No food found', err: 'I couldn’t find food or a nutrition label in that photo. Try another photo, or type it in.' });
+  else {
+    const res = r.result;
+    Object.assign(a, { phase: 'result', res, demo: !!r.demo, portion: 1, serv: 1, vals: { kcal: res.calories, p: res.protein_g, c: res.carbs_g } });
+  }
+  if (sheetEl().dataset.kind === 'photo') { renderSheet(); }
+  refreshScanNote();
+}
+CHG.snap = async input => {
+  const file = input.files && input.files[0]; input.value = '';
+  if (!file) return;
+  if (!isPro() && scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
+  let img;
+  try { img = await prepImage(file); } catch { toast(`${ic('info', 16, 2.2)}That photo couldn’t be opened. Try another.`); return; }
+  S.ai = { phase: 'scan', img: img.dataUrl, base64: img.base64, mediaType: img.mediaType, thumb: img.thumb, note: '' };
+  openSheet('photo');
+  runPhoto();
+};
+ACT.recheck = () => {
+  const a = S.ai; if (!a) return;
+  if (!isPro() && scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
+  a.note = (sheetEl().querySelector('#ai-note') || {}).value || '';
+  a.phase = 'scan'; renderSheet(); runPhoto();
+};
+ACT.portion = b => {
+  const a = S.ai, x = Number(b.dataset.v); a.portion = x;
+  a.vals = { kcal: Math.round(a.res.calories * x / 10) * 10, p: Math.round(a.res.protein_g * x), c: Math.round(a.res.carbs_g * x) };
+  const sh = sheetEl();
+  sh.querySelectorAll('[data-act="portion"]').forEach(c => c.classList.toggle('on', c === b));
+  sh.querySelector('[data-nf="kcal"]').textContent = fmt(a.vals.kcal); sh.querySelector('[data-nf="p"]').textContent = `${fmt(a.vals.p)} g`; sh.querySelector('[data-nf="c"]').textContent = `${fmt(a.vals.c)} g`;
+};
+ACT.nf = b => {
+  const a = S.ai, k = b.dataset.k; a.vals[k] = Math.max(0, a.vals[k] + Number(b.dataset.d));
+  sheetEl().querySelector(`[data-nf="${k}"]`).textContent = k === 'kcal' ? fmt(a.vals.kcal) : `${fmt(a.vals[k])} g`;
+};
+ACT.serv = b => { S.ai.serv = Number(b.dataset.v); renderSheet(); };
+ACT['serv-step'] = b => { S.ai.serv = Math.min(12, Math.max(0.5, S.ai.serv + Number(b.dataset.d))); renderSheet(); };
+ACT['add-ai'] = () => { const a = S.ai; addEntry({ name: a.res.name, kcal: Math.round(a.vals.kcal), p: Math.round(a.vals.p), c: Math.round(a.vals.c), src: 'photo', thumb: a.thumb, note: a.portion !== 1 ? `${frac(a.portion)} portion` : '' }); };
+ACT['add-label'] = () => { const a = S.ai, s = a.serv, r = a.res; addEntry({ name: r.name, kcal: Math.round(r.calories * s), p: Math.round(r.protein_g * s), c: Math.round(r.carbs_g * s), src: 'label', thumb: a.thumb, note: `${frac(s)} ${s > 1 ? 'servings' : 'serving'}` }); };
+
+// ----- type it in -----
+SH.manual = () => {
+  const m = S.manual || {}, rec = recents();
+  return `<div class="grabber"></div><div class="sh-head"><h2>Add food</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  <div class="field-block" style="margin:0"><label class="f-label" for="m-name">What did you eat?</label><input class="f-input" id="m-name" autocomplete="off" placeholder="e.g. Turkey sandwich" value="${esc(m.name || '')}"></div>
+  <div class="m-grid"><label class="m-f"><span>Calories</span><input id="m-kcal" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.kcal ?? ''}"></label><label class="m-f"><span>Protein g</span><input id="m-p" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.p ?? ''}"></label><label class="m-f"><span>Carbs g</span><input id="m-c" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.c ?? ''}"></label></div>
+  <button class="btn btn-ghost" data-act="m-estimate">${ic('sparkles', 17, 2.2)}Fill in the numbers from the name</button>
+  <p class="msg" data-k="m-msg">${isPro() ? '' : `Uses 1 of your free AI scans (${scansLeft()} left today).`}</p>
+  ${rec.length ? `<div class="list-head sh-lh"><span>Recent</span><span>Tap to add</span></div>
+  <ul class="recents">${rec.map((r, i) => `<li><button data-act="recent" data-i="${i}"><span><b>${esc(r.name)}</b><small>${fmt(r.kcal)} kcal · ${fmt(r.p)} P · ${fmt(r.c)} C</small></span>${ic('plus', 18, 2.4)}</button></li>`).join('')}</ul>` : ''}
+  <button class="btn btn-accent wide" data-act="add-manual">Add to today</button>`;
+};
+ACT.manual = () => { S.manual = null; closeSheet(); setTimeout(() => openSheet('manual'), S.ai ? 300 : 0); };
+ACT.recent = b => { const r = recents()[Number(b.dataset.i)]; if (r) addEntry({ name: r.name, kcal: r.kcal, p: r.p, c: r.c, src: 'recent', thumb: r.thumb || null }); };
+ACT['m-estimate'] = async b => {
+  const sh = sheetEl(), name = sh.querySelector('#m-name'), msg = sh.querySelector('[data-k="m-msg"]');
+  if (!name.value.trim()) { msg.className = 'msg bad'; msg.textContent = 'Type what you ate first, like “turkey sandwich”.'; name.focus(); return; }
+  if (!isPro() && scansLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  const fields = sh.querySelectorAll('.m-f'); fields.forEach(f => f.classList.add('busy')); b.disabled = true;
+  const r = await app.B.aiText({ text: name.value.trim() });
+  fields.forEach(f => f.classList.remove('busy')); b.disabled = false;
+  if (r && r.used != null) S.usage = { used: r.used, limit: r.limit };
+  if (r && r.error === 'limit') { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  if (!r || r.error || !r.result) { msg.className = 'msg bad'; msg.textContent = aiFail(r)[1]; return; }
+  sh.querySelector('#m-kcal').value = Math.round(r.result.calories); sh.querySelector('#m-p').value = Math.round(r.result.protein_g); sh.querySelector('#m-c').value = Math.round(r.result.carbs_g);
+  msg.className = 'msg ok'; msg.textContent = r.demo ? 'Sample estimate (demo mode). Adjust if needed.' : 'Estimated. Adjust anything that looks off.';
+  refreshScanNote();
+};
+ACT['add-manual'] = () => {
+  const sh = sheetEl(), q = s => sh.querySelector(s), kcal = Math.round(num(q('#m-kcal').value, NaN));
+  if (!(kcal >= 0) || q('#m-kcal').value.trim() === '') { const f = q('.m-f'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); q('#m-kcal').focus(); return; }
+  addEntry({ name: q('#m-name').value.trim() || 'Quick add', kcal, p: Math.round(num(q('#m-p').value)), c: Math.round(num(q('#m-c').value)), src: 'typed', thumb: null });
+};
+
+// ----- edit or delete an entry -----
+SH.entry = () => {
+  const e = S.entries.find(x => x.id === S.ui.editEntry); if (!e) return '';
+  return `<div class="grabber"></div><div class="sh-head"><h2>Edit food</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  <div class="field-block" style="margin:0"><label class="f-label" for="e-name">Name</label><input class="f-input" id="e-name" autocomplete="off" value="${esc(e.name)}"></div>
+  <div class="m-grid"><label class="m-f"><span>Calories</span><input id="e-kcal" inputmode="numeric" value="${e.kcal}"></label><label class="m-f"><span>Protein g</span><input id="e-p" inputmode="numeric" value="${e.p}"></label><label class="m-f"><span>Carbs g</span><input id="e-c" inputmode="numeric" value="${e.c}"></label></div>
+  <p class="note">${dayLabel(fromKey(e.date))} at ${timeLabel(e.ts)}</p>
+  <div class="row2"><button class="btn btn-quiet" data-act="entry-delete">${ic('trash', 17)}Delete</button><button class="btn btn-accent" data-act="entry-save">Save</button></div>`;
+};
+ACT.entry = b => { S.ui.editEntry = b.dataset.id; openSheet('entry'); };
+ACT['entry-save'] = async () => {
+  const e = S.entries.find(x => x.id === S.ui.editEntry), sh = sheetEl(); if (!e) return;
+  await upsert('entry', { ...e, name: sh.querySelector('#e-name').value.trim() || e.name, kcal: Math.round(num(sh.querySelector('#e-kcal').value, e.kcal)), p: Math.round(num(sh.querySelector('#e-p').value, e.p)), c: Math.round(num(sh.querySelector('#e-c').value, e.c)) });
+  closeSheet(); refreshFood(); okToast('Saved');
+};
+ACT['entry-delete'] = async () => { await remove('entry', S.ui.editEntry); closeSheet(); refreshFood(); okToast('Deleted'); };
+function refreshFood() { const pg = cur(); if (pg && pg.dataset.screen === 'food') { const y = pg.scrollTop; pg.querySelector('.food-body').innerHTML = S.ui.foodView === 'log' ? foodLog() : foodToday(); pg.scrollTop = y; } }
+export { refreshFood };
+INP.noop = () => {};

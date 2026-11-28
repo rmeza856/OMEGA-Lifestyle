@@ -1,0 +1,49 @@
+import { S } from '../data/model.js';
+import { SH, ACT, openSheet, closeSheet, sheetEl, refresh, okToast } from './nav.js';
+import { ic } from '../lib/icons.js';
+import { appIcon } from '../lib/art.js';
+import { app } from '../services/app.js';
+import { isPro, LIMITS } from '../services/plan.js';
+import { kvSet } from '../data/db.js';
+
+const REASONS = {
+  limit: 'You’ve used today’s free AI scans. They reset at midnight.',
+  scans: 'Free comes with 3 AI scans a day.',
+  history: 'Free keeps the last 7 days of food and this month’s calendar.',
+  workouts: 'Free holds up to 3 saved workouts.',
+  default: 'Everything in Ambi, with no limits and no ads.'
+};
+export function openPro(reason = 'default') { S.ui.proReason = reason; openSheet('pro', 'neutral'); }
+
+SH.pro = () => {
+  if (isPro()) return `<div class="grabber"></div><div class="sh-head"><h2>Ambi Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+    <div class="pro-head">${appIcon(64)}<span class="plan-badge pro">${ic('check', 13, 3)}Pro is on</span><p>${S.planSource === 'code' ? 'Unlocked with a code.' : 'Thanks for supporting Ambi.'} Unlimited AI scans, your full history and no ads.</p></div>
+    <button class="btn btn-quiet wide" data-act="close-sheet">Done</button>`;
+  const r = S.ui.proReason || 'default';
+  return `<div class="grabber"></div><div class="sh-head"><h2>Ambi Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  <div class="pro-head">${appIcon(64)}<p>${REASONS[r] || REASONS.default}</p></div>
+  <ul class="pro-list">
+    <li>${ic('check', 17, 3)}<span>Unlimited AI photo and label scans</span></li>
+    <li>${ic('check', 17, 3)}<span>Your full food log and every calendar month</span></li>
+    <li>${ic('check', 17, 3)}<span>As many saved workouts as you want</span></li>
+    <li>${ic('check', 17, 3)}<span>No ads</span></li>
+  </ul>
+  ${r === 'limit' ? `<button class="btn btn-quiet wide" data-act="manual">${ic('pencil', 17)}Type it in instead</button>` : ''}
+  <div class="field-block" style="margin:0"><label class="f-label" for="pro-code">Have a code?</label>
+    <div class="code-row"><input class="f-input" id="pro-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your code"><button class="btn btn-accent" data-act="redeem">Redeem</button></div></div>
+  <p class="msg" data-k="pro-msg"></p>
+  <p class="note">Paid plans are coming. For now, Pro is unlocked with a code.</p>`;
+};
+const MSG = { invalid: 'That code isn’t valid. Check the spelling.', expired: 'That code has expired.', used_up: 'That code has already been used up.', error: 'Couldn’t check the code. Try again when you’re online.' };
+ACT['open-pro'] = b => openPro(b.dataset.reason || 'default');
+ACT.redeem = async b => {
+  const sh = sheetEl(), input = sh.querySelector('#pro-code'), msg = sh.querySelector('[data-k="pro-msg"]'), code = input.value.trim();
+  if (!code) { input.focus(); return; }
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>'; msg.className = 'msg'; msg.textContent = '';
+  const res = await app.B.redeem(code);
+  b.disabled = false; b.textContent = 'Redeem';
+  if (res !== 'ok') { msg.className = 'msg bad'; msg.textContent = MSG[res] || MSG.error; return; }
+  S.plan = 'pro'; S.planSource = 'code'; S.usage = { used: S.usage.used || 0, limit: LIMITS.pro.scansPerDay };
+  kvSet('plan', { plan: 'pro', source: 'code' });
+  closeSheet(); refresh(); setTimeout(() => okToast('Ambi Pro unlocked'), 300);
+};

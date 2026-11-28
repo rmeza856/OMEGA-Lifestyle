@@ -1,0 +1,88 @@
+import './styles.css';
+import { S, DEMO_SETTINGS_ID, loadFromRecords } from './data/model.js';
+import { allRecords, kvGet, kvSet, wipeLocal } from './data/db.js';
+import { syncNow, setSyncListener } from './data/sync.js';
+import { createBackend } from './services/backend.js';
+import { app } from './services/app.js';
+import { LIMITS } from './services/plan.js';
+import { mount, show, refresh, setLook, closeSheet, sheetKind, ACT, TABS, TAB_OF, cur } from './ui/nav.js';
+import './ui/food.js';
+import './ui/gym.js';
+import './ui/runs.js';
+import './ui/cal.js';
+import './ui/settings.js';
+import './ui/pro.js';
+import './ui/auth.js';
+import { refreshScanNote } from './ui/food.js';
+
+const root = document.getElementById('app');
+mount(root);
+show('boot');
+app.B = createBackend(window.AMBI_CONFIG || {});
+S.backendMode = app.B.mode;
+
+// Tab bar: go to the tab's last screen, or back to the top of the current one.
+ACT.tab = b => {
+  const tab = b.dataset.tab, now = TAB_OF[S.ui.screen];
+  closeSheet();
+  if (tab === now) {
+    const rootScreen = tab;
+    if (S.ui.screen === 'gymActive' || S.ui.screen === rootScreen) { const p = cur(); if (p) p.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    show(rootScreen, S.ui.screen === 'calDay' ? 'zoomOut' : 'pop'); return;
+  }
+  show(S.ui.tabScreen[tab] || tab, TABS.indexOf(tab) > TABS.indexOf(now) ? 'fwd' : 'back');
+};
+ACT['close-sheet'] = () => closeSheet();
+
+async function refreshPlan() {
+  try {
+    const p = await app.B.profile();
+    if (p) { S.plan = p.plan; S.planSource = p.source; kvSet('plan', { plan: p.plan, source: p.source }); }
+    const u = await app.B.usage();
+    if (u && u.limit != null) { S.usage = { used: u.used, limit: u.limit }; if (u.plan) S.plan = u.plan; }
+    else S.usage = { used: S.usage.used || 0, limit: LIMITS[S.plan].scansPerDay };
+  } catch (e) { console.warn('plan', e); }
+}
+
+let currentUser = null;
+async function onSession(session) {
+  if (!session) {
+    currentUser = null; S.session = null; S.active = null;
+    S.ui.authMode = 'login'; S.ui.tabScreen = { food: 'food', gym: 'gym', runs: 'runs', cal: 'cal', settings: 'settings' };
+    setLook(S.settings.look); show('login', 'fade'); return;
+  }
+  S.session = session;
+  if (currentUser === session.user.id) return;
+  currentUser = session.user.id;
+  S.email = session.user.email || '';
+  S.settingsId = app.B.mode === 'live' ? session.user.id : DEMO_SETTINGS_ID;
+  const owner = await kvGet('owner');
+  if (owner && owner !== session.user.id) await wipeLocal();
+  await kvSet('owner', session.user.id);
+  const cached = await kvGet('plan'); if (cached) { S.plan = cached.plan; S.planSource = cached.source; }
+  S.usage = { used: 0, limit: LIMITS[S.plan].scansPerDay };
+  loadFromRecords(await allRecords(), S.settingsId);
+  S.active = await kvGet('active', null);
+  if (app.B.mode === 'live') await Promise.race([syncNow(), new Promise(r => setTimeout(r, 4000))]);
+  setLook(S.settings.look);
+  show(S.settings.onboarded ? 'food' : 'onboard', 'enter');
+  refreshPlan().then(() => { if (S.ui.screen === 'food') refreshScanNote(); });
+}
+
+setSyncListener(() => {
+  setLook(S.settings.look);
+  const p = cur(), typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if (p && !sheetKind && !typing && !['login', 'onboard', 'boot', 'gymActive', 'gymEdit'].includes(p.dataset.screen)) refresh();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !S.session) return;
+  syncNow(); refreshPlan().then(() => { const p = cur(); if (p && p.dataset.screen === 'food' && !sheetKind) refresh(); });
+});
+window.addEventListener('online', () => syncNow());
+setInterval(() => { if (!document.hidden) syncNow(); }, 60000);
+
+(async () => {
+  app.B.onAuth(s => onSession(s));
+  const session = await app.B.init();
+  await onSession(session);
+})();
