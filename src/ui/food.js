@@ -240,7 +240,8 @@ function labelBody(a) {
 }
 const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
 function errorBody(a) {
-  const second = a.errAct === 'as-meal' ? `<button class="btn btn-accent" data-act="as-meal">${ic('camera', 17)}Estimate the meal</button>`
+  const second = a.errAct === 'retry' ? `<button class="btn btn-accent" data-act="scan-retry">Try again</button>`
+    : a.errAct === 'as-meal' ? `<button class="btn btn-accent" data-act="as-meal">${ic('camera', 17)}Estimate the meal</button>`
     : a.errAct === 'pro' ? `<button class="btn btn-accent" data-act="open-pro" data-reason="mealphoto">See Pro</button>`
     : `<button class="btn btn-accent" data-act="manual">${ic('pencil', 17)}Type it in</button>`;
   return `<div class="ai-error"><b>${esc(a.errTitle)}</b><span>${esc(a.err)}</span></div>
@@ -271,7 +272,8 @@ async function runPhoto() {
   if (r && r.error === 'limit') { closeSheet(); refreshScanNote(); setTimeout(() => openPro(r.pool === 'photos' ? 'photo-limit' : 'limit'), 380); return; }
   if (r && r.error === 'pro_only') { closeSheet(); setTimeout(() => openPro('mealphoto'), 380); return; }
   const res = r && r.result;
-  if (r && r.error === 'not_found') Object.assign(a, { phase: 'error', errAct: '', errTitle: 'Not in the food database yet', err: `The barcode (${r.code || a.code}) isn’t in Open Food Facts. Snap the nutrition label instead, or type it in.` });
+  if (r && r.error === 'offline' && a.mode === 'label' && a.code) Object.assign(a, lookupFailed(a.code));
+  else if (r && r.error === 'not_found') Object.assign(a, { phase: 'error', errAct: '', errTitle: 'Not in the food database yet', err: `The barcode (${r.code || a.code}) isn’t in Open Food Facts. Snap the nutrition label instead, or type it in.` });
   else if (!r || r.error || !res) { const [t, m] = aiFail(r); Object.assign(a, { phase: 'error', errAct: '', errTitle: t, err: m }); }
   else if (a.mode === 'label' && res.kind === 'meal') Object.assign(a, isPro()
     ? { phase: 'error', errAct: 'as-meal', errTitle: 'This looks like a meal', err: 'There’s no nutrition label in this photo. Estimate it as a meal instead? That uses a meal photo.' }
@@ -281,6 +283,15 @@ async function runPhoto() {
   if (sheetEl().dataset.kind === 'photo') { renderSheet(); }
   refreshScanNote();
 }
+// A barcode was read but the food database couldn't be reached. Inside the claude.ai preview (a framed page)
+// outside websites are blocked, so say that instead of "offline".
+function lookupFailed(code) {
+  let framed = true; try { framed = window.top !== window.self; } catch { /* cross-origin frame */ }
+  if (framed) return { phase: 'error', errAct: '', errTitle: 'Barcodes don’t work in this preview', err: `The barcode (${code}) was read, but the claude.ai preview can’t reach the food database. Open OMEGA from your home screen to look up barcodes.` };
+  if (!navigator.onLine) return { phase: 'error', errAct: 'retry', errTitle: 'You’re offline', err: 'Barcode lookups need a connection. Try again when you’re back online, or type it in.' };
+  return { phase: 'error', errAct: 'retry', errTitle: 'Couldn’t reach the food database', err: `The barcode (${code}) was read, but the database didn’t answer. Try again in a moment, or snap the nutrition label.` };
+}
+ACT['scan-retry'] = () => { const a = S.ai; if (!a) return; a.phase = 'scan'; renderSheet(); runPhoto(); };
 CHG.snap = input => { const file = input.files && input.files[0]; input.value = ''; if (file) startScan(file, false, 'meal'); };
 CHG['label-snap'] = input => { const file = input.files && input.files[0]; input.value = ''; if (file) startScan(file, false, 'label'); };
 CHG.retake = input => { const file = input.files && input.files[0]; input.value = ''; if (file && S.ai) startScan(file, !!S.ai.forMeal, S.ai.mode === 'meal' && S.ai.phase === 'result' ? 'meal' : S.ai.mode); };
