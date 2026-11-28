@@ -3,7 +3,8 @@ import { upsert, remove, saveSettings } from '../data/actions.js';
 import { R, SH, ACT, CHG, INP, cur, show, openSheet, closeSheet, renderSheet, sheetEl, swapIn, toast, okToast, countTo, closeMenus } from './nav.js';
 import { ic } from '../lib/icons.js';
 import { fmt, esc, uid, todayKey, fromKey, dayLabel, longDay, timeLabel, weekStart, addDays, MO, frac, num } from '../lib/util.js';
-import { isPro, limits, scansLeft } from '../services/plan.js';
+import { isPro, limits, labelsLeft, photosLeft, applyUsage } from '../services/plan.js';
+import { findBarcode } from '../services/barcode.js';
 import { adSlot } from '../services/ads.js';
 import { prepImage } from '../services/image.js';
 import { app } from '../services/app.js';
@@ -74,16 +75,26 @@ function entryRow(e, isNew) {
   <span class="entry-main"><b>${esc(e.name)}</b><small>${timeLabel(e.ts)} · ${ic(i, 12, 2.2)}${l}${e.note ? ` · ${esc(e.note)}` : ''}</small></span>
   <span class="entry-nums"><b>${fmt(e.kcal)}</b><small>${fmt(e.p)} P · ${fmt(e.c)} C</small></span></button></li>`;
 }
-function snapButton() {
-  if (scansLeft() <= 0) return `<button class="btn btn-accent" data-act="open-pro" data-reason="limit">${ic('camera', 19)}Snap a meal</button>`;
-  return `<label class="btn btn-accent" for="snap-file">${ic('camera', 19)}Snap a meal</label>`;
+// The three ways to add food. Labels (and barcodes) use the cheap scan; meal photos are Pro.
+function addButtons() {
+  const label = labelsLeft() > 0 ? `<label class="act" for="label-file">${ic('scan', 21, 2.1)}<span>Scan a label</span></label>` : `<button class="act" data-act="open-pro" data-reason="limit">${ic('scan', 21, 2.1)}<span>Scan a label</span></button>`;
+  const meal = !isPro() ? `<button class="act" data-act="open-pro" data-reason="mealphoto">${ic('camera', 21, 2.1)}<span>Snap a meal</span><span class="pro-tag">${ic('crown', 10, 2.4)}PRO</span></button>`
+    : photosLeft() > 0 ? `<label class="act" for="snap-file">${ic('camera', 21, 2.1)}<span>Snap a meal</span></label>` : `<button class="act" data-act="open-pro" data-reason="photo-limit">${ic('camera', 21, 2.1)}<span>Snap a meal</span></button>`;
+  return `<div class="actions act3">${isPro() ? meal + label : label + meal}<button class="act" data-act="manual">${ic('pencil', 21, 2.1)}<span>Type it in</span></button></div>`;
 }
-export const fileInput = id => `<input type="file" id="${id}" accept="image/*" data-change="snap" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">`;
+function scanNote() {
+  const L = S.usage.labels || {}, P = S.usage.photos || {}, l = labelsLeft(), ph = photosLeft();
+  if (!isPro()) return `<p class="scan-left">${ic('scan', 13, 2.2)}${l} of ${L.limit ?? limits().labelScans} free label scans left today · <button data-act="open-pro" data-reason="scans">Get more</button></p>`;
+  const low = [];
+  if (ph <= 5) low.push(`${ph} of ${P.limit ?? limits().mealPhotos} meal photos`);
+  if (l <= 5) low.push(`${l} of ${L.limit ?? limits().labelScans} label scans`);
+  return low.length ? `<p class="scan-left">${ic('sparkles', 13, 2.2)}${low.join(' and ')} left today</p>` : '';
+}
+export const fileInput = (id, change = 'snap') => `<input type="file" id="${id}" accept="image/*" data-change="${change}" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">`;
 
 function foodToday() {
   const k = todayKey(), t = totalsOn(k), g = S.settings, target = targetOf(g) || 1, pk = Math.min(1, t.kcal / target), hit = t.n && foodStatus(t).hit;
   const list = entriesOn(k).slice().reverse();
-  const left = scansLeft();
   return `<section class="card hero${hit ? ' is-hit' : ''}">
     <div class="hero-top"><button class="goal-pill" data-act="goal-menu" aria-haspopup="menu" aria-expanded="${!!S.ui.goalMenu}"><span class="gp-ic">${ic(MODE[g.mode].ic, 15, 2.6)}</span>${MODE[g.mode].name}${ic('down', 15, 2.4)}</button><span class="hero-rule">${ruleShort(g)}</span></div>
     ${S.ui.goalMenu ? goalMenu() : ''}
@@ -96,10 +107,10 @@ function foodToday() {
     </div>
     <div class="hero-status" data-k="status">${todayLine(t)}</div>
   </section>
-  <div class="actions">${snapButton()}<button class="btn btn-quiet" data-act="manual">${ic('pencil', 17)}Type it in</button></div>
+  ${addButtons()}
   <div class="menu-row">${menuButton()}</div>
-  ${fileInput('snap-file')}
-  ${isPro() ? (left <= 5 ? `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} AI scans left today</p>` : '') : `<p class="scan-left">${ic('sparkles', 13, 2.2)}${left} of ${S.usage.limit ?? limits().scansPerDay} free AI scans left today · <button data-act="open-pro" data-reason="scans">Get more</button></p>`}
+  ${fileInput('snap-file')}${fileInput('label-file', 'label-snap')}
+  ${scanNote()}
   <div class="list-head"><span>Today</span><span class="lh-r"><span data-k="count">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span>${list.length && !S.ui.selecting ? `<button class="lh-btn" data-act="sel-start">Select</button>` : ''}</span></div>
   ${S.ui.selecting ? '<p class="sel-hint">Tap the foods to save together as a meal.</p>' : ''}
   ${list.length ? `<ul class="entries" data-k="entries">${list.map(e => entryRow(e)).join('')}</ul>` : `<div class="empty"><b>Nothing logged yet</b>Snap a photo of your meal or a nutrition label, or type it in.</div>`}
@@ -194,9 +205,10 @@ ACT['goal-set'] = async b => {
 const PORTIONS = [['All of it', 1], ['¾', 0.75], ['½', 0.5], ['¼', 0.25]];
 const stepBtn = (k, d) => `<button class="nf-step" data-act="nf" data-k="${k}" data-d="${d}" aria-label="${d < 0 ? 'Less' : 'More'}">${ic(d < 0 ? 'minus' : 'plus', 14, 2.6)}</button>`;
 function photoTag(a) {
-  if (a.phase === 'scan') return `${ic('sparkles', 14, 2.2)}<span>Reading your photo…</span>`;
+  if (a.phase === 'scan') return `${ic('sparkles', 14, 2.2)}<span>${a.mode === 'label' ? (a.code === undefined ? 'Looking for a barcode…' : a.code ? 'Barcode found, looking it up…' : 'Reading the label…') : 'Reading your photo…'}</span>`;
   if (a.phase !== 'result') return `${ic('image', 14, 2.2)}<span>Your photo</span>`;
   const demo = a.demo ? ' · sample' : '';
+  if (a.res.source === 'barcode') return `${ic('scan', 14, 2.2)}<span>Barcode found</span>`;
   return a.res.kind === 'label' ? `${ic('scan', 14, 2.2)}<span>Nutrition label found${demo}</span>` : `${ic('sparkles', 14, 2.2)}<span>AI estimate${demo}</span>`;
 }
 function mealBody(a) {
@@ -214,7 +226,7 @@ function mealBody(a) {
 function labelBody(a) {
   const s = a.serv, r = a.res, unit = s > 1 ? 'servings' : 'serving';
   const t = { kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s };
-  return `<div class="ai-seen"><b>${esc(r.name)}</b><span>Read from the label.${r.serving_size ? ` 1 serving is ${esc(r.serving_size)}.` : ''}${r.servings_per_container ? ` ${fmt(r.servings_per_container)} per container.` : ''}</span></div>
+  return `<div class="ai-seen"><b>${esc(r.name)}</b><span>${r.source === 'barcode' ? 'From the barcode.' : 'Read from the label.'}${r.serving_size ? ` 1 serving is ${esc(r.serving_size)}.` : ''}${r.servings_per_container ? ` ${fmt(r.servings_per_container)} per container.` : ''}</span></div>
   <div class="ask"><p class="ask-q">How many servings did you have?</p>
     <div class="serv"><button class="nf-step" data-act="serv-step" data-d="-0.5" aria-label="Fewer servings">${ic('minus', 16, 2.6)}</button><div class="serv-n"><b>${frac(s)}</b><small>${unit}</small></div><button class="nf-step" data-act="serv-step" data-d="0.5" aria-label="More servings">${ic('plus', 16, 2.6)}</button></div>
     <div class="opts" style="--n:5">${[0.5, 1, 1.5, 2, 3].map(x => `<button class="chip${x === s ? ' on' : ''}" data-act="serv" data-v="${x}">${frac(x)}</button>`).join('')}</div>
@@ -223,20 +235,23 @@ function labelBody(a) {
     <div class="nf-row nf-cal"><span>Calories</span><b>${fmt(t.kcal)}</b></div>
     <div class="nf-row"><span>Protein</span><b>${fmt(t.p)} g</b></div>
     <div class="nf-row"><span>Carbs</span><b>${fmt(t.c)} g</b></div>
-    <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs</p></div>
+    <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs${r.source === 'barcode' ? '<br>Data from Open Food Facts. Check it against the package.' : ''}</p></div>
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
 function errorBody(a) {
+  const second = a.errAct === 'as-meal' ? `<button class="btn btn-accent" data-act="as-meal">${ic('camera', 17)}Estimate the meal</button>`
+    : a.errAct === 'pro' ? `<button class="btn btn-accent" data-act="open-pro" data-reason="mealphoto">See Pro</button>`
+    : `<button class="btn btn-accent" data-act="manual">${ic('pencil', 17)}Type it in</button>`;
   return `<div class="ai-error"><b>${esc(a.errTitle)}</b><span>${esc(a.err)}</span></div>
-  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Try another</label><button class="btn btn-accent" data-act="manual">${ic('pencil', 17)}Type it in</button></div>`;
+  <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}${a.mode === 'label' ? 'Snap the label' : 'Try another'}</label>${second}</div>`;
 }
 SH.photo = () => {
   const a = S.ai;
   const body = a.phase === 'scan' ? skeleton() : a.phase === 'error' ? errorBody(a) : a.res.kind === 'label' ? labelBody(a) : mealBody(a);
-  return `<div class="grabber"></div><div class="sh-head"><h2>Snap a meal</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  return `<div class="grabber"></div><div class="sh-head"><h2>${a.mode === 'label' ? 'Scan a label' : 'Snap a meal'}</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="photo${a.phase === 'scan' ? ' scanning' : ''}"><img class="photo-img" src="${a.img}" alt="Your photo"><span class="scan"></span><span class="photo-tag">${photoTag(a)}</span></div>
-  <div class="ai-body">${body}</div>${fileInput('snap-file-2')}`;
+  <div class="ai-body">${body}</div>${fileInput('snap-file-2', 'retake')}`;
 };
 function aiFail(r) {
   if (r && r.error === 'offline') return ['You’re offline', 'Photo scans need a connection. You can type it in instead.'];
@@ -246,35 +261,49 @@ function aiFail(r) {
 }
 async function runPhoto() {
   const a = S.ai, token = a.token = Symbol('scan');
-  const r = await app.B.aiPhoto({ image: a.base64, mediaType: a.mediaType, note: a.note });
-  if (r && r.used != null) S.usage = { ...S.usage, used: r.used, limit: r.limit };
+  let r;
+  if (a.mode === 'label') {
+    if (a.code === undefined) { a.code = await findBarcode(a.file); if (S.ai === a && a.token === token && sheetEl().dataset.kind === 'photo') renderSheet(); }
+    r = a.code ? await app.B.barcode({ code: a.code }) : await app.B.aiLabel({ image: a.base64, mediaType: a.mediaType });
+  } else r = await app.B.aiPhoto({ image: a.base64, mediaType: a.mediaType, note: a.note });
+  applyUsage(r);
   if (S.ai !== a || a.token !== token) return;
-  if (r && r.error === 'limit') { closeSheet(); refreshScanNote(); setTimeout(() => openPro('limit'), 380); return; }
-  if (!r || r.error || !r.result) { const [t, m] = aiFail(r); Object.assign(a, { phase: 'error', errTitle: t, err: m }); }
-  else if (r.result.kind === 'not_food') Object.assign(a, { phase: 'error', errTitle: 'No food found', err: 'I couldn’t find food or a nutrition label in that photo. Try another photo, or type it in.' });
-  else {
-    const res = r.result;
-    Object.assign(a, { phase: 'result', res, demo: !!r.demo, portion: 1, serv: 1, vals: { kcal: res.calories, p: res.protein_g, c: res.carbs_g } });
-  }
+  if (r && r.error === 'limit') { closeSheet(); refreshScanNote(); setTimeout(() => openPro(r.pool === 'photos' ? 'photo-limit' : 'limit'), 380); return; }
+  if (r && r.error === 'pro_only') { closeSheet(); setTimeout(() => openPro('mealphoto'), 380); return; }
+  const res = r && r.result;
+  if (r && r.error === 'not_found') Object.assign(a, { phase: 'error', errAct: '', errTitle: 'Not in the food database yet', err: `The barcode (${r.code || a.code}) isn’t in Open Food Facts. Snap the nutrition label instead, or type it in.` });
+  else if (!r || r.error || !res) { const [t, m] = aiFail(r); Object.assign(a, { phase: 'error', errAct: '', errTitle: t, err: m }); }
+  else if (a.mode === 'label' && res.kind === 'meal') Object.assign(a, isPro()
+    ? { phase: 'error', errAct: 'as-meal', errTitle: 'This looks like a meal', err: 'There’s no nutrition label in this photo. Estimate it as a meal instead? That uses a meal photo.' }
+    : { phase: 'error', errAct: 'pro', errTitle: 'This looks like a meal', err: 'Scan a label reads nutrition labels and barcodes. AI meal photos are part of Pro.' });
+  else if (res.kind === 'not_food' || res.kind === 'other') Object.assign(a, { phase: 'error', errAct: '', errTitle: a.mode === 'label' ? 'No label or barcode found' : 'No food found', err: a.mode === 'label' ? 'Get the Nutrition Facts panel or the barcode close and in focus, then try again.' : 'I couldn’t find food or a nutrition label in that photo. Try another photo, or type it in.' });
+  else Object.assign(a, { phase: 'result', res, demo: !!r.demo, portion: 1, serv: 1, vals: { kcal: res.calories, p: res.protein_g, c: res.carbs_g } });
   if (sheetEl().dataset.kind === 'photo') { renderSheet(); }
   refreshScanNote();
 }
-CHG.snap = async input => {
-  const file = input.files && input.files[0], retake = input.id === 'snap-file-2'; input.value = '';
-  if (file) startScan(file, retake && S.ai ? !!S.ai.forMeal : false);
-};
-// forMeal: the photo adds a food to the meal being built instead of to today's log.
-export async function startScan(file, forMeal = false) {
-  if (scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
+CHG.snap = input => { const file = input.files && input.files[0]; input.value = ''; if (file) startScan(file, false, 'meal'); };
+CHG['label-snap'] = input => { const file = input.files && input.files[0]; input.value = ''; if (file) startScan(file, false, 'label'); };
+CHG.retake = input => { const file = input.files && input.files[0]; input.value = ''; if (file && S.ai) startScan(file, !!S.ai.forMeal, S.ai.mode === 'meal' && S.ai.phase === 'result' ? 'meal' : S.ai.mode); };
+// mode: 'label' (barcode first, then the label reader) or 'meal' (AI meal photo, Pro).
+// forMeal: the result is added to the meal being built instead of to today's log.
+export async function startScan(file, forMeal = false, mode = 'label') {
+  if (mode === 'meal' && !isPro()) { closeSheet(); openPro('mealphoto'); return; }
+  if (mode === 'meal' ? photosLeft() <= 0 : labelsLeft() <= 0) { closeSheet(); openPro(mode === 'meal' ? 'photo-limit' : 'limit'); return; }
   let img;
   try { img = await prepImage(file); } catch { toast(`${ic('info', 16, 2.2)}That photo couldn’t be opened. Try another.`); return; }
-  S.ai = { phase: 'scan', img: img.dataUrl, base64: img.base64, mediaType: img.mediaType, thumb: img.thumb, note: '', forMeal };
+  S.ai = { phase: 'scan', mode, file, code: undefined, img: img.dataUrl, base64: img.base64, mediaType: img.mediaType, thumb: img.thumb, note: '', forMeal };
   openSheet('photo');
   runPhoto();
 }
+// Pro: a photo sent to "Scan a label" turned out to be a meal; estimate it with the meal model.
+ACT['as-meal'] = () => {
+  const a = S.ai; if (!a) return;
+  if (photosLeft() <= 0) { closeSheet(); openPro('photo-limit'); return; }
+  Object.assign(a, { mode: 'meal', phase: 'scan' }); renderSheet(); runPhoto();
+};
 ACT.recheck = () => {
   const a = S.ai; if (!a) return;
-  if (scansLeft() <= 0) { closeSheet(); openPro('limit'); return; }
+  if (photosLeft() <= 0) { closeSheet(); openPro('photo-limit'); return; }
   a.note = (sheetEl().querySelector('#ai-note') || {}).value || '';
   a.phase = 'scan'; renderSheet(); runPhoto();
 };
@@ -302,7 +331,7 @@ SH.manual = () => {
   <div class="field-block" style="margin:0"><label class="f-label" for="m-name">What did you eat?</label><input class="f-input" id="m-name" autocomplete="off" placeholder="e.g. Turkey sandwich" value="${esc(m.name || '')}"></div>
   <div class="m-grid"><label class="m-f"><span>Calories</span><input id="m-kcal" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.kcal ?? ''}"></label><label class="m-f"><span>Protein g</span><input id="m-p" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.p ?? ''}"></label><label class="m-f"><span>Carbs g</span><input id="m-c" inputmode="numeric" autocomplete="off" placeholder="0" value="${m.c ?? ''}"></label></div>
   <button class="btn btn-ghost" data-act="m-estimate">${ic('sparkles', 17, 2.2)}Fill in the numbers from the name</button>
-  <p class="msg" data-k="m-msg">${isPro() ? '' : `Uses 1 of your free AI scans (${scansLeft()} left today).`}</p>
+  <p class="msg" data-k="m-msg">${isPro() ? '' : `Uses 1 of your label scans (${labelsLeft()} left today).`}</p>
   ${rec.length ? `<div class="list-head sh-lh"><span>Recent</span><span>Tap to add</span></div>
   <ul class="recents">${rec.map((r, i) => `<li><button data-act="recent" data-i="${i}"><span><b>${esc(r.name)}</b><small>${fmt(r.kcal)} kcal · ${fmt(r.p)} P · ${fmt(r.c)} C</small></span>${ic('plus', 18, 2.4)}</button></li>`).join('')}</ul>` : ''}
   <button class="btn btn-accent wide" data-act="add-manual">Add to today</button>`;
@@ -312,11 +341,11 @@ ACT.recent = b => { const r = recents()[Number(b.dataset.i)]; if (r) addEntry({ 
 ACT['m-estimate'] = async b => {
   const sh = sheetEl(), name = sh.querySelector('#m-name'), msg = sh.querySelector('[data-k="m-msg"]');
   if (!name.value.trim()) { msg.className = 'msg bad'; msg.textContent = 'Type what you ate first, like “turkey sandwich”.'; name.focus(); return; }
-  if (scansLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  if (labelsLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
   const fields = sh.querySelectorAll('.m-f'); fields.forEach(f => f.classList.add('busy')); b.disabled = true;
   const r = await app.B.aiText({ text: name.value.trim() });
   fields.forEach(f => f.classList.remove('busy')); b.disabled = false;
-  if (r && r.used != null) S.usage = { ...S.usage, used: r.used, limit: r.limit };
+  applyUsage(r);
   if (r && r.error === 'limit') { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
   if (!r || r.error || !r.result) { msg.className = 'msg bad'; msg.textContent = aiFail(r)[1]; return; }
   sh.querySelector('#m-kcal').value = Math.round(r.result.calories); sh.querySelector('#m-p').value = Math.round(r.result.protein_g); sh.querySelector('#m-c').value = Math.round(r.result.carbs_g);

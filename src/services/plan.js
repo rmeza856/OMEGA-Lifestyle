@@ -1,13 +1,14 @@
 import { S } from '../data/model.js';
 
-// What each plan gets. The AI scan limits are enforced on the server too (edge function env FREE_DAILY_SCANS
-// and PRO_DAILY_SCANS). Free scans use a cheaper AI model than Pro (FREE_AI_MODEL, see the edge function).
-// sports = how many sports can be tracked besides Food (Food is always on).
+// What each plan gets. Two daily AI counters, also enforced on the server (edge function env vars):
+//  - labelScans: barcode scans, nutrition-label photos (cheap AI) and "fill in from the name"
+//    (FREE_LABEL_SCANS, PRO_LABEL_SCANS).
+//  - mealPhotos: AI meal photos, recipe import and "What should I order?" on the most accurate AI (PRO_MEAL_PHOTOS).
+//    Pro only; Free gets one menu try a week that doesn't count.
+// sports = how many sports can be tracked besides Food (Food is always on). meals = saved meals.
 export const LIMITS = {
-// meals = saved meals. menuPerWeek = "What should I order?" tries (Free gets 1 a week, which doesn't use a
-// daily scan; on Pro each use counts as 1 scan). recipes, themes and exports are Pro only.
-  free: { scansPerDay: 3, logDays: 7, workouts: 3, sports: 2, customSports: false, ads: true, meals: 3, menuPerWeek: 1, recipes: false, themes: false, exports: false },
-  pro: { scansPerDay: 30, logDays: Infinity, workouts: Infinity, sports: Infinity, customSports: true, ads: false, meals: Infinity, menuPerWeek: Infinity, recipes: true, themes: true, exports: true }
+  free: { labelScans: 3, mealPhotos: 0, logDays: 7, workouts: 3, sports: 2, customSports: false, ads: true, meals: 3, menuPerWeek: 1, recipes: false, themes: false, exports: false },
+  pro: { labelScans: 50, mealPhotos: 20, logDays: Infinity, workouts: Infinity, sports: Infinity, customSports: true, ads: false, meals: Infinity, menuPerWeek: Infinity, recipes: true, themes: true, exports: true }
 };
 // Themes: Night and Day for everyone; the rest are Pro. A Pro theme falls back to Night on Free.
 export const THEMES = [['night', 'Night'], ['day', 'Day'], ['black', 'Black'], ['midnight', 'Midnight'], ['gold', 'Gold']];
@@ -19,7 +20,18 @@ export const FREE_CAN_SWAP = true;
 
 export const isPro = () => S.plan === 'pro';
 export const limits = () => LIMITS[isPro() ? 'pro' : 'free'];
-export const scansLeft = () => Math.max(0, (S.usage.limit ?? limits().scansPerDay) - (S.usage.used ?? 0));
+// S.usage = { labels: { used, limit }, photos: { used, limit }, menuLast }
+const left = (pool, fallback) => { const u = S.usage[pool] || {}; return Math.max(0, (u.limit ?? fallback) - (u.used ?? 0)); };
+export const labelsLeft = () => left('labels', limits().labelScans);
+export const photosLeft = () => left('photos', limits().mealPhotos);
+export const freshUsage = () => ({ labels: { used: 0, limit: limits().labelScans }, photos: { used: 0, limit: limits().mealPhotos }, menuLast: null });
+// Copies the counters from a server (or demo) answer.
+export function applyUsage(r) {
+  if (!r) return;
+  if (r.labels) S.usage.labels = r.labels;
+  if (r.photos) S.usage.photos = r.photos;
+  if (r.menu_last !== undefined) S.usage.menuLast = r.menu_last;
+}
 
 // Sport limits. `count` is how many sports are tracked now.
 export const canAddSport = count => count < limits().sports;

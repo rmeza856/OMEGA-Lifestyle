@@ -801,3 +801,10 @@ body[data-look="gold"] { background: #0E0C08; }
 
 /* The app frame never scrolls itself (only pages and sheets do), even when something asks it to. */
 .screen, .screen .viewport { overflow: clip; }
+
+/* ----- Food: three ways to add (Scan a label, Snap a meal, Type it in) ----- */
+.screen .actions.act3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.screen .act { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; height: 76px; padding: 0 4px; border-radius: 18px; background: var(--a-s2); color: var(--a-ink); font-size: 13.5px; font-weight: 650; line-height: 1.15; text-align: center; cursor: pointer; transition: transform .16s var(--ease), background-color .25s; }
+.screen .act:first-child { background: var(--accent); color: var(--on-accent); }
+.screen .act:active { transform: scale(.96); }
+.screen .act .pro-tag { position: absolute; top: 6px; right: 6px; height: 17px; padding: 0 5px; font-size: 9px; }

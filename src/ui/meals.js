@@ -3,7 +3,7 @@ import { upsert, remove } from '../data/actions.js';
 import { R, SH, ACT, INP, CHG, cur, show, openSheet, closeSheet, renderSheet, sheetEl, sheetKind, okToast, toast } from './nav.js';
 import { ic } from '../lib/icons.js';
 import { fmt, esc, uid, todayKey, num, frac } from '../lib/util.js';
-import { isPro, limits, scansLeft, menuTryBack } from '../services/plan.js';
+import { isPro, limits, labelsLeft, photosLeft, applyUsage, menuTryBack } from '../services/plan.js';
 import { prepImage } from '../services/image.js';
 import { app } from '../services/app.js';
 import { openPro } from './pro.js';
@@ -105,8 +105,8 @@ R.mealEdit = () => {
   <div class="pg">
     <div class="field-block"><label class="f-label" for="md-name">Meal name</label><input class="f-input" id="md-name" data-in="md-name" maxlength="40" autocomplete="off" placeholder="e.g. Protein oats" value="${esc(d.name)}"></div>
     <div class="list-head"><span>Foods</span><span>${d.items.length}</span></div>
-    ${d.items.length ? `<div class="card md-card">${itemList(d.items, 'md-del')}</div>` : `<div class="empty"><b>No foods yet</b>Add foods from your recent list, type them in, or snap a photo.</div>`}
-    <div class="md-adds"><button class="btn btn-quiet" data-act="md-recent">${ic('plus', 16, 2.4)}Recent</button><button class="btn btn-quiet" data-act="md-type">${ic('plus', 16, 2.4)}Type it</button>${scansLeft() > 0 ? `<label class="btn btn-quiet" for="md-snap">${ic('camera', 16)}Snap</label>` : `<button class="btn btn-quiet" data-act="open-pro" data-reason="limit">${ic('camera', 16)}Snap</button>`}</div>
+    ${d.items.length ? `<div class="card md-card">${itemList(d.items, 'md-del')}</div>` : `<div class="empty"><b>No foods yet</b>Add foods from your recent list, type them in, or scan a label or barcode.</div>`}
+    <div class="md-adds"><button class="btn btn-quiet" data-act="md-recent">${ic('plus', 16, 2.4)}Recent</button><button class="btn btn-quiet" data-act="md-type">${ic('plus', 16, 2.4)}Type it</button>${labelsLeft() > 0 ? `<label class="btn btn-quiet" for="md-snap">${ic('scan', 16, 2.2)}Scan</label>` : `<button class="btn btn-quiet" data-act="open-pro" data-reason="limit">${ic('scan', 16, 2.2)}Scan</button>`}</div>
     <input type="file" id="md-snap" accept="image/*" data-change="snap-meal" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
     <section class="card md-total">
       <div class="md-row"><span>Makes</span><span class="stepper"><button data-act="md-serv" data-d="-1" aria-label="Fewer servings">${ic('minus', 14, 2.6)}</button><b data-k="md-serv">${d.servings}</b>${d.servings === 1 ? 'serving' : 'servings'}<button data-act="md-serv" data-d="1" aria-label="More servings">${ic('plus', 14, 2.6)}</button></span></div>
@@ -155,10 +155,10 @@ ACT['md-type'] = () => openSheet('mdType');
 ACT['mt-estimate'] = async b => {
   const sh = sheetEl(), name = sh.querySelector('#mt-name'), msg = sh.querySelector('[data-k="mt-msg"]');
   if (!name.value.trim()) { name.focus(); return; }
-  if (scansLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  if (labelsLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
   b.disabled = true; const r = await app.B.aiText({ text: name.value.trim() }); b.disabled = false;
-  if (r && r.used != null) S.usage = { ...S.usage, used: r.used, limit: r.limit };
-  if (!r || r.error || !r.result) { msg.className = 'msg bad'; msg.textContent = r && r.error === 'limit' ? 'No AI scans left today. Type the numbers instead.' : 'Couldn’t estimate that. Type the numbers instead.'; return; }
+  applyUsage(r);
+  if (!r || r.error || !r.result) { msg.className = 'msg bad'; msg.textContent = r && r.error === 'limit' ? 'No label scans left today. Type the numbers instead.' : 'Couldn’t estimate that. Type the numbers instead.'; return; }
   sh.querySelector('#mt-kcal').value = Math.round(r.result.calories); sh.querySelector('#mt-p').value = Math.round(r.result.protein_g); sh.querySelector('#mt-c').value = Math.round(r.result.carbs_g);
   msg.className = 'msg ok'; msg.textContent = r.demo ? 'Sample estimate (demo mode).' : 'Estimated. Adjust anything that looks off.';
 };
@@ -168,7 +168,7 @@ ACT['mt-add'] = () => {
   if (!(kcal >= 0)) { q('#mt-kcal').focus(); return; }
   addToDraft({ name: q('#mt-name').value.trim(), kcal, p: num(q('#mt-p').value), c: num(q('#mt-c').value) });
 };
-CHG['snap-meal'] = input => { const file = input.files && input.files[0]; input.value = ''; if (file) startScan(file, true); };
+CHG['snap-meal'] = input => { const file = input.files && input.files[0]; input.value = ''; if (file) startScan(file, true, 'label'); };
 
 // ----- recipe import (Pro): photo or pasted text, read by the AI, saved to My meals -----
 const fileIn = (id, change) => `<input type="file" id="${id}" accept="image/*" data-change="${change}" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">`;
@@ -193,7 +193,7 @@ SH.recipe = () => {
     <label class="btn btn-quiet wide" for="rc-file">${ic('camera', 18)}Snap the recipe</label>${fileIn('rc-file', 'recipe-snap')}
     <div class="field-block" style="margin:0"><label class="f-label" for="rc-text">Or paste it</label><textarea class="f-input rc-text" id="rc-text" rows="5" placeholder="Ingredients, and how many servings it makes">${esc(r.text || '')}</textarea></div>
     <button class="btn btn-accent wide" data-act="recipe-read">Read the recipe</button>
-    <p class="note">Uses 1 AI scan${isPro() ? ` (${scansLeft()} left today)` : ''}.</p>`;
+    <p class="note">Uses 1 meal photo (${photosLeft()} left today).</p>`;
 };
 CHG['recipe-snap'] = async input => {
   const file = input.files && input.files[0]; input.value = ''; if (!file) return;
@@ -207,12 +207,12 @@ ACT['recipe-read'] = () => {
 };
 async function readRecipe() {
   const r = S.rc;
-  if (scansLeft() <= 0) { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  if (photosLeft() <= 0) { closeSheet(); setTimeout(() => openPro('photo-limit'), 300); return; }
   r.phase = 'scan'; if (sheetKind === 'recipe') renderSheet(); else openSheet('recipe');
   const res = await app.B.aiRecipe({ image: r.base64, mediaType: r.mediaType, text: r.text });
   if (S.rc !== r) return;
-  if (res && res.used != null) S.usage = { ...S.usage, used: res.used, limit: res.limit };
-  if (res && res.error === 'limit') { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  applyUsage(res);
+  if (res && res.error === 'limit') { closeSheet(); setTimeout(() => openPro('photo-limit'), 300); return; }
   if (res && res.error === 'pro_only') { closeSheet(); setTimeout(() => openPro('recipe'), 300); return; }
   const out = res && res.result;
   if (!out || res.error || out.kind !== 'recipe' || !out.ingredients || !out.ingredients.length) {
@@ -248,7 +248,7 @@ function leftCard() {
 }
 ACT['menu-open'] = () => {
   if (menuTryBack()) { openPro('menu'); return; }
-  if (isPro() && scansLeft() <= 0) { openPro('limit'); return; }
+  if (isPro() && photosLeft() <= 0) { openPro('photo-limit'); return; }
   S.mn = { phase: 'start', imgs: [] }; openSheet('menu');
 };
 SH.menu = () => {
@@ -267,7 +267,7 @@ SH.menu = () => {
     ${m.imgs.length ? `<div class="mn-imgs">${m.imgs.map(i => `<img src="${i.dataUrl}" alt="Menu page">`).join('')}</div>` : ''}
     ${m.imgs.length < 3 ? `<label class="btn btn-quiet wide" for="mn-file">${ic('camera', 18)}${m.imgs.length ? 'Add another page' : 'Snap the menu'}</label>${fileIn('mn-file', 'menu-snap')}` : ''}
     <button class="btn btn-accent wide" data-act="menu-run"${m.imgs.length ? '' : ' disabled'}>Find my best picks</button>
-    <p class="note">${isPro() ? `Uses 1 AI scan (${scansLeft()} left today).` : 'This is your free try for the week. Pro can use it any time.'}</p>`;
+    <p class="note">${isPro() ? `Uses 1 meal photo (${photosLeft()} left today).` : 'This is your free try for the week. Pro can use it any time.'}</p>`;
 };
 CHG['menu-snap'] = async input => {
   const file = input.files && input.files[0]; input.value = ''; if (!file || !S.mn) return;
@@ -280,10 +280,9 @@ ACT['menu-run'] = async () => {
   m.phase = 'scan'; renderSheet();
   const res = await app.B.aiMenu({ images: m.imgs.map(i => ({ data: i.base64, media_type: i.mediaType })), left: leftToday() });
   if (S.mn !== m) return;
-  if (res && res.used != null) S.usage = { ...S.usage, used: res.used, limit: res.limit };
-  if (res && res.menu_last) S.usage = { ...S.usage, menuLast: res.menu_last };
+  applyUsage(res);
   if (res && res.error === 'menu_week') { closeSheet(); refreshFood(); setTimeout(() => openPro('menu'), 300); return; }
-  if (res && res.error === 'limit') { closeSheet(); setTimeout(() => openPro('limit'), 300); return; }
+  if (res && res.error === 'limit') { closeSheet(); setTimeout(() => openPro('photo-limit'), 300); return; }
   const out = res && res.result;
   if (!out || res.error || out.kind !== 'menu' || !out.picks || !out.picks.length) Object.assign(m, { phase: 'error', imgs: [], errTitle: out && out.kind === 'not_menu' ? 'No menu found' : 'Couldn’t read that', err: out && out.kind === 'not_menu' ? 'Try a closer, sharper photo of the menu.' : 'Check your connection and try again.' });
   else Object.assign(m, { phase: 'result', res: out, demo: !!res.demo });

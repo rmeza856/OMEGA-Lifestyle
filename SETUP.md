@@ -10,7 +10,7 @@ The code is public, but it contains no keys or personal data. Your data lives in
 
 ## 2. Supabase (logins, your saved data, Pro codes)
 1. Create a free account at supabase.com and a new project named `omega`. Pick the region closest to you and save the database password somewhere safe.
-2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_omega.sql` and press **Run**. Then do the same with `supabase/migrations/0002_sports.sql` (swimming, biking and custom sports) and `supabase/migrations/0003_meals.sql` (saved meals, recipe import and the menu helper).
+2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_omega.sql` and press **Run**. Then do the same with `supabase/migrations/0002_sports.sql` (swimming, biking and custom sports) `supabase/migrations/0003_meals.sql` (saved meals, recipe import and the menu helper) and `supabase/migrations/0004_scan_limits.sql` (separate limits for label scans and meal photos).
 3. **Authentication › Sign In / Providers › Email**: turn **Confirm email** off. (On the free plan, Supabase's built-in email only reaches you, so friends couldn't confirm their accounts otherwise.)
 4. **Edge Functions › Deploy a new function › Via Editor**: name it `omega`, replace the sample code with all of `supabase/functions/omega/index.ts`, and deploy.
 5. **Edge Functions › Secrets**: add `ANTHROPIC_API_KEY` with your key from step 3 below.
@@ -24,7 +24,7 @@ Free Supabase projects pause after about a week with no activity. Using the app 
 2. **Billing**: add a small prepaid credit (for example $5) and set a monthly spend limit.
 3. **API keys**: create a key and paste it into the Supabase secret from step 2.5.
 
-Pro scans use Claude Opus 5.5 (about 1–2¢ each) and Free scans use Claude Haiku 5.5 (about 0.04¢ each). This is billed separately from a Claude subscription.
+AI meal photos (Pro) use Claude Opus 5.5, about 1–2¢ each. Nutrition-label photos use Claude Haiku 5.5, about 0.03¢ each. Barcodes are looked up for free in Open Food Facts, no AI. This is billed separately from a Claude subscription.
 
 ## 4. Make yourself Pro
 In Supabase **SQL Editor**, run (pick your own code):
@@ -48,7 +48,7 @@ To make anyone Pro or Free by hand: **Table Editor › profiles**, change `plan`
 Open the link in **Safari** › **•••** › **Share** › **Add to Home Screen** › leave **Open as Web App** on › **Add**.
 
 ## Changing the free plan later
-- Daily AI scans: Supabase **Edge Functions › Secrets** › `FREE_DAILY_SCANS` (default 3) and `PRO_DAILY_SCANS` (default 30). Also update `src/services/plan.js` so the app shows the same number.
+- Daily limits: Supabase **Edge Functions › Secrets** › `FREE_LABEL_SCANS` (default 3) and `PRO_LABEL_SCANS` (default 50) for label photos, barcodes and "fill in from the name"; `PRO_MEAL_PHOTOS` (default 20) for AI meal photos, recipes and menu picks (Pro only). Also update `src/services/plan.js` so the app shows the same numbers.
 - History, workout and sport limits (Free = Food + 2 sports), and whether Free may swap a sport later (`FREE_CAN_SWAP`): `src/services/plan.js`.
 - Ads: every ad spot goes through `src/services/ads.js`. Today it shows OMEGA's own "Go Pro" card. Swap in a real ad network there when OMEGA moves to the App Store.
-- AI models: Supabase secrets `AI_MODEL` for Pro scans (default `claude-opus-5-5`) and `FREE_AI_MODEL` for Free scans (default `claude-haiku-5-5`, about 40 times cheaper). Compare them on real meals and labels; if Haiku's estimates are too rough, set `FREE_AI_MODEL` to `claude-opus-5-5`.
+- AI models: Supabase secrets `AI_MODEL` for meal photos, recipes and Pro's menu picks (default `claude-opus-5-5`), `LABEL_AI_MODEL` for label photos (default `claude-haiku-5-5`, about 40 times cheaper) and `FREE_AI_MODEL` for Free's typed fill-ins and weekly menu try (default `claude-haiku-5-5`). Test labels on real packages; if Haiku misreads them, set `LABEL_AI_MODEL` to `claude-sonnet-5-5`.

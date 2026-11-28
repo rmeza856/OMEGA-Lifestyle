@@ -53,34 +53,45 @@ ok('food page after setup', (await p.getAttribute('#app .page.current', 'data-sc
 ok('ring shows target 2,500', (await text('#app .ring-center span')).includes('2,500'));
 ok('free scan note visible', (await text('#app .scan-left')).includes('3 of 3'));
 
-// --- AI photo: meal with portion ---
-await p.setInputFiles('#snap-file', 'tests/meal.jpg'); await wait(400);
+// --- Free: meal photos are Pro; label photos and barcodes share 3 label scans a day ---
+await tap('[data-act="open-pro"][data-reason="mealphoto"]'); await wait(700);
+ok('meal photos are Pro on Free', (await text('#app .sheet .pro-head p')).includes('AI meal photos are part of Pro'));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
+
+// a label photo with no barcode: the cheap AI reads it, then "how many servings?"
+await p.setInputFiles('#label-file', 'tests/meal.jpg'); await wait(400);
 ok('scan sheet opens while reading', await p.isVisible('#app .sheet .photo.scanning'));
 await shot('03-scanning');
-await wait(2000);
-ok('meal estimate shown', (await text('#app .sheet .ai-seen b')).length > 0 && await p.isVisible('#app .sheet [data-act="portion"]'));
-await sheetTap('[data-act="portion"][data-v="0.5"]'); await wait(100);
-ok('half portion halves calories', (await text('#app .sheet [data-nf="kcal"]')) === '320');
-await shot('04-meal');
-await sheetTap('[data-act="add-ai"]'); await wait(1600);
-ok('entry added to today', (await p.$$('#app .page.current .entry')).length === 1);
-ok('scan counter went down', (await text('#app .scan-left')).includes('2 of 3'));
-
-// --- AI photo: label with servings ---
-await p.setInputFiles('#snap-file', 'tests/meal.jpg'); await wait(2300);
-ok('label detected', (await text('#app .sheet .photo-tag')).includes('Nutrition label'));
+await wait(2600);
+ok('label read by the AI', (await text('#app .sheet .photo-tag')).includes('Nutrition label'));
 ok('asks how many servings', (await text('#app .sheet .ask-q')).includes('How many servings'));
 await sheetTap('[data-act="serv"][data-v="2"]'); await wait(100);
 ok('2 servings doubles calories', (await text('#app .sheet .nf-cal b')) === '480');
 await shot('05-label');
 await sheetTap('[data-act="add-label"]'); await wait(1500);
+ok('entry added to today', (await p.$$('#app .page.current .entry')).length === 1);
+ok('label scan counted', (await text('#app .scan-left')).includes('2 of 3'));
 
-// --- third scan, then the limit ---
-await p.setInputFiles('#snap-file', 'tests/meal.jpg'); await wait(2300);
-await sheetTap('[data-act="add-ai"]'); await wait(1500);
+// a barcode: read on the phone, looked up in Open Food Facts (answer mocked here)
+await p.route('**/world.openfoodfacts.org/api/v2/product/**', route => {
+  const code = route.request().url().match(/product\/(\d+)/)[1];
+  if (code === '5012345678900') return route.fulfill({ json: { status: 1, product: { product_name: 'Oat Protein Bar', brands: 'Trailmix Co', serving_size: '1 bar (50 g)', serving_quantity: 50, product_quantity: 300, nutriments: { 'energy-kcal_serving': 210, proteins_serving: 12, carbohydrates_serving: 24 } } } });
+  return route.fulfill({ json: { status: 0 } });
+});
+await p.setInputFiles('#label-file', 'tests/barcode.png'); await wait(2500);
+ok('barcode read and found in the database', (await text('#app .sheet .photo-tag')).includes('Barcode found') && (await text('#app .sheet .ai-seen b')) === 'Trailmix Co Oat Protein Bar');
+await sheetTap('[data-act="serv"][data-v="1.5"]'); await wait(100);
+ok('servings work for barcodes', (await text('#app .sheet .nf-cal b')) === '315');
+await shot('05b-barcode');
+await sheetTap('[data-act="add-label"]'); await wait(1500);
+ok('barcode counts as a label scan', (await text('#app .scan-left')).includes('1 of 3'));
+
+// third label scan, then the limit
+await p.setInputFiles('#label-file', 'tests/meal.jpg'); await wait(2600);
+await sheetTap('[data-act="add-label"]'); await wait(1500);
 ok('three entries logged', (await p.$$('#app .page.current .entry')).length === 3);
-ok('snap button now opens Pro', (await p.getAttribute('#app .page.current .actions > :first-child', 'data-act')) === 'open-pro');
-await tap('.actions [data-act="open-pro"]'); await wait(700);
+ok('label button now opens Pro', (await p.getAttribute('#app .page.current .actions > :first-child', 'data-act')) === 'open-pro');
+await tap('.actions > :first-child'); await wait(700);
 ok('limit sheet explains reset', (await text('#app .sheet .pro-head p')).includes('reset at midnight'));
 await shot('06-limit');
 await p.fill('#pro-code', 'WRONG'); await sheetTap('[data-act="redeem"]'); await wait(800);
@@ -306,7 +317,19 @@ await p.click('#app .tab[data-tab="settings"]'); await wait(700);
 await tap('[data-act="open-pro"]'); await wait(600);
 await p.fill('#pro-code', 'omega-demo'); await sheetTap('[data-act="redeem"]'); await wait(1300);
 ok('code unlocks Pro', (await text('#app .page.current .plan-badge')).includes('Pro'));
-ok('Pro shows 30 AI scans a day', (await text('#app .page.current .sg-note')).includes('30 AI scans a day'));
+ok('Pro shows its scan limits', (await text('#app .page.current .sg-note')).includes('20 AI meal photos and 50 label'));
+// --- Pro: AI meal photo with a portion choice ---
+await p.click('#app .tab[data-tab="food"]'); await wait(700);
+await tap('[data-act="food-view"][data-v="today"]'); await wait(700);
+ok('Pro puts Snap a meal first', (await p.getAttribute('#app .page.current .actions > :first-child', 'for')) === 'snap-file');
+await p.setInputFiles('#snap-file', 'tests/meal.jpg'); await wait(2400);
+ok('meal estimate shown', (await text('#app .sheet .ai-seen b')).length > 0 && await p.isVisible('#app .sheet [data-act="portion"]'));
+await sheetTap('[data-act="portion"][data-v="0.5"]'); await wait(100);
+ok('half portion halves calories', (await text('#app .sheet [data-nf="kcal"]')) === '320');
+await shot('04-meal');
+await sheetTap('[data-act="add-ai"]'); await wait(1600);
+ok('meal photo logged', (await text('#app .page.current .entry-main b')) === 'Chicken, rice & broccoli');
+await p.click('#app .tab[data-tab="settings"]'); await wait(700);
 
 // --- Pro: any number of sports, plus custom sports ---
 await tap('[data-act="theme"][data-look="night"]'); await wait(800);
@@ -381,12 +404,12 @@ ok('no scan limit note on Pro', !(await p.$('#app .page.current .scan-left')));
 ok('no ads on Pro', !(await p.$('#app .page.current .ad-slot')));
 ok('full history on Pro', !(await p.$('#app .page.current .lock-row')) && (await p.$$('#app .page.current .log-row')).length > 30);
 await shot('16-log-pro-day');
-// --- Pro daily AI limit (30): seed 30 scans used today, then reload ---
-await p.evaluate(() => { const t = new Date(), k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; localStorage.setItem('omega.demo.usage', JSON.stringify({ day: k, used: 30 })); });
+// --- Pro daily meal photo limit (20): seed 20 used today, then reload ---
+await p.evaluate(() => { const t = new Date(), k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; localStorage.setItem('omega.demo.usage', JSON.stringify({ day: k, labels: 2, photos: 20 })); });
 await p.reload(); await p.evaluate(() => document.fonts.ready); await wait(1500);
-ok('Pro sees scans left near the limit', (await text('#app .scan-left')).includes('0 of 30'));
+ok('Pro sees meal photos left near the limit', (await text('#app .scan-left')).includes('0 of 20 meal photos'));
 await tap('.actions [data-act="open-pro"]'); await wait(700);
-ok('Pro limit sheet explains the 30 a day', (await text('#app .sheet h2')) === 'Daily AI limit reached' && (await text('#app .sheet .confirm-text')).includes('30 AI scans a day'));
+ok('Pro limit sheet explains the 20 a day', (await text('#app .sheet h2')) === 'Daily AI limit reached' && (await text('#app .sheet .confirm-text')).includes('20 meal photos a day'));
 await shot('22-pro-limit');
 await sheetTap('[data-act="close-sheet"]'); await wait(500);
 await p.click('#app .tab[data-tab="settings"]'); await wait(700);

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { tz, todayKey } from '../lib/util.js';
+import { lookupBarcode } from './foodfacts.js';
 
 // One interface, two implementations:
 //  - live: Supabase (accounts, sync, promo codes, AI through the "omega" edge function)
@@ -9,17 +10,20 @@ export function createBackend(cfg = {}) {
 }
 
 const DEMO_CODES = ['OMEGA-DEMO'];
-const FREE_SCANS = 3, PRO_SCANS = 30;
+// Daily limits, the same as the edge function's defaults: label scans (barcodes, label photos, typed fill-ins)
+// and meal photos (meal photos, recipes, menu picks; Pro only).
+const LIM = { free: { labels: 3, photos: 0 }, pro: { labels: 50, photos: 20 } };
 
 function demo() {
   const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
   let listener = () => {};
-  const usage = () => { const u = ls.get('omega.demo.usage', { day: '', used: 0 }); return u.day === todayKey() ? u.used : 0; };
   const plan = () => ls.get('omega.demo.plan', 'free');
-  const limit = () => plan() === 'pro' ? PRO_SCANS : FREE_SCANS;
-  const spend = () => ls.set('omega.demo.usage', { day: todayKey(), used: usage() + 1 });
+  const day = () => { const u = ls.get('omega.demo.usage', {}); return u.day === todayKey() ? u : { day: todayKey(), labels: 0, photos: 0 }; };
+  const counts = () => { const d = day(), l = LIM[plan()]; return { plan: plan(), labels: { used: d.labels || 0, limit: l.labels }, photos: { used: d.photos || 0, limit: l.photos } }; };
+  const full = pool => { const c = counts()[pool]; return c.used >= c.limit; };
+  const spend = pool => { const d = day(); d[pool] = (d[pool] || 0) + 1; ls.set('omega.demo.usage', d); };
+  const out = extra => ({ ...counts(), menu_last: ls.get('omega.demo.menu', null), ...extra });
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  let flip = 0;
   return {
     mode: 'demo',
     async init() { return ls.get('omega.demo.session', null); },
@@ -33,29 +37,44 @@ function demo() {
     async signOut() { ls.set('omega.demo.session', null); listener(null); },
     async profile() { return { plan: plan(), source: plan() === 'pro' ? 'code' : null }; },
     async redeem(code) { await wait(500); if (!DEMO_CODES.includes(String(code).trim().toUpperCase())) return 'invalid'; ls.set('omega.demo.plan', 'pro'); return 'ok'; },
-    async usage() { return { plan: plan(), used: usage(), limit: limit(), menu_last: ls.get('omega.demo.menu', null) }; },
+    async usage() { return out(); },
+    // AI meal photo (Pro only, the most accurate model).
     async aiPhoto({ note }) {
-      if (usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
-      await wait(1600); spend();
+      if (plan() !== 'pro') return { error: 'pro_only' };
+      if (full('photos')) return out({ error: 'limit', pool: 'photos' });
+      await wait(1600); spend('photos');
       const meal = { kind: 'meal', name: 'Chicken, rice & broccoli', description: 'About 6 oz grilled chicken, 1 cup white rice and 1 cup broccoli', serving_size: '', servings_per_container: 0, calories: 640, protein_g: 52, carbs_g: 68 };
+      return out({ result: meal, demo: true });
+    },
+    // Nutrition label photo, read by the cheap model. Sample answer in demo mode.
+    async aiLabel() {
+      if (full('labels')) return out({ error: 'limit', pool: 'labels' });
+      await wait(1300); spend('labels');
       const label = { kind: 'label', name: 'Honey almond granola', description: 'Read from the label', serving_size: '2/3 cup (55g)', servings_per_container: 6, calories: 240, protein_g: 12, carbs_g: 32 };
-      const result = note ? meal : (flip++ % 2 ? label : meal);
-      return { result, used: usage(), limit: limit(), plan: plan(), demo: true };
+      return out({ result: label, demo: true });
+    },
+    // Barcode lookup in Open Food Facts (real data, even in demo mode). Only found products count as a scan.
+    async barcode({ code }) {
+      if (full('labels')) return out({ error: 'limit', pool: 'labels' });
+      const r = await lookupBarcode(code);
+      if (r === 'offline') return { error: 'offline' };
+      if (!r) return out({ error: 'not_found', code });
+      spend('labels'); return out({ result: r });
     },
     async aiText({ text }) {
-      if (usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
-      await wait(900); spend();
+      if (full('labels')) return out({ error: 'limit', pool: 'labels' });
+      await wait(900); spend('labels');
       const t = text.toLowerCase();
       const table = [[/shake|whey/, 240, 33, 15], [/sandwich|sub/, 430, 32, 45], [/burrito|bowl/, 720, 48, 80], [/salad/, 380, 28, 18], [/pizza/, 570, 24, 64], [/egg/, 300, 21, 14], [/oat|oatmeal/, 310, 11, 52], [/yogurt/, 210, 20, 24], [/burger/, 680, 38, 48], [/rice/, 420, 9, 88]];
       const hit = table.find(([re]) => re.test(t));
       const [kcal, p, c] = hit ? hit.slice(1) : [400, 25, 40];
-      return { result: { name: text.trim().slice(0, 60) || 'Meal', description: 'Sample estimate', calories: kcal, protein_g: p, carbs_g: c }, used: usage(), limit: limit(), plan: plan(), demo: true };
+      return out({ result: { name: text.trim().slice(0, 60) || 'Meal', description: 'Sample estimate', calories: kcal, protein_g: p, carbs_g: c }, demo: true });
     },
-    // Recipe import (Pro): reads a recipe photo or pasted text, lists the ingredients with nutrition for the whole pot.
+    // Recipe import (Pro): ingredients with nutrition for the whole batch. Counts as a meal photo.
     async aiRecipe() {
       if (plan() !== 'pro') return { error: 'pro_only' };
-      if (usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
-      await wait(1400); spend();
+      if (full('photos')) return out({ error: 'limit', pool: 'photos' });
+      await wait(1400); spend('photos');
       const result = { kind: 'recipe', name: 'Turkey chili', servings: 6, ingredients: [
         { name: 'Lean ground turkey, 2 lb', calories: 1240, protein_g: 176, carbs_g: 0 },
         { name: 'Kidney beans, 2 cans', calories: 640, protein_g: 44, carbs_g: 114 },
@@ -63,16 +82,15 @@ function demo() {
         { name: 'Onion and peppers', calories: 120, protein_g: 4, carbs_g: 28 },
         { name: 'Olive oil, 2 tbsp', calories: 240, protein_g: 0, carbs_g: 0 },
         { name: 'Spices', calories: 60, protein_g: 2, carbs_g: 10 }] };
-      return { result, used: usage(), limit: limit(), plan: plan(), demo: true };
+      return out({ result, demo: true });
     },
-    // "What should I order?": ranks menu dishes against what's left today. Free gets one try a week that
-    // doesn't use a daily scan; on Pro each use counts as a scan.
+    // "What should I order?": Free gets one try a week that doesn't count; on Pro it counts as a meal photo.
     async aiMenu({ left }) {
       const pro = plan() === 'pro', last = Date.parse(ls.get('omega.demo.menu', '') || '') || 0;
-      if (!pro && Date.now() - last < 7 * 86400000) return { error: 'menu_week', menu_last: new Date(last).toISOString() };
-      if (pro && usage() >= limit()) return { error: 'limit', used: usage(), limit: limit(), plan: plan() };
+      if (!pro && Date.now() - last < 7 * 86400000) return out({ error: 'menu_week' });
+      if (pro && full('photos')) return out({ error: 'limit', pool: 'photos' });
       await wait(1600);
-      if (pro) spend(); else ls.set('omega.demo.menu', new Date().toISOString());
+      if (pro) spend('photos'); else ls.set('omega.demo.menu', new Date().toISOString());
       const room = Math.round(Number(left && left.kcal) || 0);
       const fit = k => room <= 0 ? 'over what you have left today' : k <= room - 100 ? 'fits, with room to spare' : k <= room ? 'fits' : `about ${Math.round((k - room) / 10) * 10} over`;
       const picks = [
@@ -80,7 +98,7 @@ function demo() {
         { name: 'Turkey burger in a lettuce wrap', calories: 520, protein_g: 40, carbs_g: 14 },
         { name: 'Salmon bowl with half rice', calories: 590, protein_g: 38, carbs_g: 48 }].map(x => ({ ...x, why: `High protein, ${fit(x.calories)}` }));
       const avoid = { name: 'Fettuccine Alfredo', calories: 1300, protein_g: 34, carbs_g: 120, why: `Very rich, ${fit(1300)}` };
-      return { result: { kind: 'menu', picks, avoid }, used: usage(), limit: limit(), plan: plan(), menu_last: ls.get('omega.demo.menu', null), demo: true };
+      return out({ result: { kind: 'menu', picks, avoid }, demo: true });
     },
     async push() { return { ok: true }; },
     async pull() { return { rows: [] }; },
@@ -127,6 +145,8 @@ function live(cfg) {
     usage: () => call({ action: 'usage' }),
     aiPhoto: ({ image, mediaType, note }) => call({ action: 'photo', image, media_type: mediaType, note: note || '' }),
     aiText: ({ text }) => call({ action: 'text', text }),
+    aiLabel: ({ image, mediaType }) => call({ action: 'label', image, media_type: mediaType }),
+    barcode: ({ code }) => call({ action: 'barcode', code }),
     aiRecipe: ({ image, mediaType, text }) => call({ action: 'recipe', image, media_type: mediaType, text: text || '' }),
     aiMenu: ({ images, left }) => call({ action: 'menu', images, left }),
     async push(rows) {

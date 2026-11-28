@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = {
 // In-memory copy of everything on the device. Screens read from here; writes go through actions.js.
 export const S = {
   backendMode: 'demo', session: null, email: '', plan: 'free', planSource: null,
-  usage: { used: 0, limit: 3 },
+  usage: { labels: { used: 0, limit: 3 }, photos: { used: 0, limit: 0 }, menuLast: null },
   settings: { ...DEFAULT_SETTINGS }, settingsId: DEMO_SETTINGS_ID,
   entries: [], workouts: [], sessions: [], runs: [], swims: [], rides: [], acts: [], meals: [],
   active: null,

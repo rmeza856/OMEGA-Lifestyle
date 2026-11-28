@@ -4,7 +4,7 @@ import { allRecords, kvGet, kvSet, wipeLocal } from './data/db.js';
 import { syncNow, setSyncListener } from './data/sync.js';
 import { createBackend } from './services/backend.js';
 import { app } from './services/app.js';
-import { LIMITS, effectiveLook } from './services/plan.js';
+import { effectiveLook, freshUsage, applyUsage } from './services/plan.js';
 import { mount, show, refresh, setLook, closeSheet, sheetKind, ACT, TABS, TAB_OF, cur } from './ui/nav.js';
 import './ui/food.js';
 import './ui/gym.js';
@@ -44,8 +44,8 @@ async function refreshPlan() {
     const p = await app.B.profile();
     if (p) { S.plan = p.plan; S.planSource = p.source; kvSet('plan', { plan: p.plan, source: p.source }); }
     const u = await app.B.usage();
-    if (u && u.limit != null) { S.usage = { used: u.used, limit: u.limit, menuLast: u.menu_last || null }; if (u.plan) S.plan = u.plan; }
-    else S.usage = { ...S.usage, used: S.usage.used || 0, limit: LIMITS[S.plan].scansPerDay };
+    if (u && u.labels) { if (u.plan) S.plan = u.plan; S.usage = freshUsage(); applyUsage(u); }
+    else S.usage = freshUsage();
   } catch (e) { console.warn('plan', e); }
 }
 
@@ -65,7 +65,7 @@ async function onSession(session) {
   if (owner && owner !== session.user.id) await wipeLocal();
   await kvSet('owner', session.user.id);
   const cached = await kvGet('plan'); if (cached) { S.plan = cached.plan; S.planSource = cached.source; }
-  S.usage = { used: 0, limit: LIMITS[S.plan].scansPerDay };
+  S.usage = freshUsage();
   loadFromRecords(await allRecords(), S.settingsId);
   S.active = await kvGet('active', null);
   if (app.B.mode === 'live') await Promise.race([syncNow(), new Promise(r => setTimeout(r, 4000))]);

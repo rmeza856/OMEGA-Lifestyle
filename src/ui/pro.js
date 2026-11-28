@@ -7,8 +7,9 @@ import { isPro, LIMITS, effectiveLook, menuTryBack } from '../services/plan.js';
 import { kvSet } from '../data/db.js';
 
 const REASONS = {
-  limit: 'You’ve used today’s free AI scans. They reset at midnight.',
-  scans: 'Free comes with 3 AI scans a day.',
+  limit: `You’ve used today’s ${LIMITS.free.labelScans} free label and barcode scans. They reset at midnight.`,
+  scans: `Free comes with ${LIMITS.free.labelScans} label or barcode scans a day. Pro has ${LIMITS.pro.labelScans}, plus AI meal photos.`,
+  mealphoto: 'AI meal photos are part of Pro. Snap your plate and the most accurate AI estimates calories, protein and carbs, then you pick how much you ate.',
   history: 'Free keeps the last 7 days of food and this month’s calendar.',
   workouts: 'Free holds up to 3 saved workouts.',
   sports: 'Free tracks Food plus 2 sports. Pro tracks as many as you like, and you can change them any time.',
@@ -24,17 +25,18 @@ const REASONS = {
 export function openPro(reason = 'default') { S.ui.proReason = reason; openSheet('pro', 'neutral'); }
 
 SH.pro = () => {
-  if (isPro() && S.ui.proReason === 'limit') return `<div class="grabber"></div><div class="sh-head"><h2>Daily AI limit reached</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-    <p class="confirm-text">Pro includes ${LIMITS.pro.scansPerDay} AI scans a day, and you’ve used them all. They reset at midnight. You can still type food in by hand.</p>
+  if (isPro() && (S.ui.proReason === 'limit' || S.ui.proReason === 'photo-limit')) return `<div class="grabber"></div><div class="sh-head"><h2>Daily AI limit reached</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+    <p class="confirm-text">${S.ui.proReason === 'photo-limit' ? `Pro includes ${LIMITS.pro.mealPhotos} meal photos a day (recipes and menu picks count too)` : `Pro includes ${LIMITS.pro.labelScans} label and barcode scans a day`}, and you’ve used them all. They reset at midnight. You can still type food in by hand.</p>
     <div class="row2"><button class="btn btn-quiet" data-act="close-sheet">Done</button><button class="btn btn-accent" data-act="manual">${ic('pencil', 17)}Type it in</button></div>`;
   if (isPro()) return `<div class="grabber"></div><div class="sh-head"><h2>OMEGA Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-    <div class="pro-head">${appIcon(64)}<span class="plan-badge pro">${ic('check', 13, 3)}Pro is on</span><p>${S.planSource === 'code' ? 'Unlocked with a code.' : 'Thanks for supporting OMEGA Lifestyle.'} ${LIMITS.pro.scansPerDay} AI scans a day, every sport, your full history and no ads.</p></div>
+    <div class="pro-head">${appIcon(64)}<span class="plan-badge pro">${ic('check', 13, 3)}Pro is on</span><p>${S.planSource === 'code' ? 'Unlocked with a code.' : 'Thanks for supporting OMEGA Lifestyle.'} AI meal photos, every sport, your full history and no ads.</p></div>
     <button class="btn btn-quiet wide" data-act="close-sheet">Done</button>`;
   const r = S.ui.proReason || 'default';
   return `<div class="grabber"></div><div class="sh-head"><h2>OMEGA Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="pro-head">${appIcon(64)}<p>${typeof REASONS[r] === 'function' ? REASONS[r]() : REASONS[r] || REASONS.default}</p></div>
   <ul class="pro-list">
-    <li>${ic('check', 17, 3)}<span>${LIMITS.pro.scansPerDay} AI photo and label scans a day, read by our most accurate AI</span></li>
+    <li>${ic('check', 17, 3)}<span>AI meal photos on our most accurate AI (${LIMITS.pro.mealPhotos} a day)</span></li>
+    <li>${ic('check', 17, 3)}<span>${LIMITS.pro.labelScans} label and barcode scans a day instead of ${LIMITS.free.labelScans}</span></li>
     <li>${ic('check', 17, 3)}<span>Your full food log and every calendar month</span></li>
     <li>${ic('check', 17, 3)}<span>As many saved workouts as you want</span></li>
     <li>${ic('check', 17, 3)}<span>Track any number of sports, plus your own custom ones</span></li>
@@ -57,7 +59,8 @@ ACT.redeem = async b => {
   const res = await app.B.redeem(code);
   b.disabled = false; b.textContent = 'Redeem';
   if (res !== 'ok') { msg.className = 'msg bad'; msg.textContent = MSG[res] || MSG.error; return; }
-  S.plan = 'pro'; S.planSource = 'code'; S.usage = { ...S.usage, used: S.usage.used || 0, limit: LIMITS.pro.scansPerDay };
+  S.plan = 'pro'; S.planSource = 'code';
+  S.usage = { ...S.usage, labels: { used: (S.usage.labels || {}).used || 0, limit: LIMITS.pro.labelScans }, photos: { used: (S.usage.photos || {}).used || 0, limit: LIMITS.pro.mealPhotos } };
   kvSet('plan', { plan: 'pro', source: 'code' });
   setLook(effectiveLook()); closeSheet(); refresh(); setTimeout(() => okToast('OMEGA Pro unlocked'), 300);
 };

@@ -1,18 +1,23 @@
-// OMEGA Lifestyle server function: AI food estimates (photo, nutrition label, typed description), recipe import
-// (Pro), "What should I order?" menu picks (Pro, plus one free try a week on Free), daily scan limits,
-// and account deletion. Deploy as an Edge Function named "omega". Needs the ANTHROPIC_API_KEY secret.
-// Optional secrets: AI_MODEL for Pro scans (default claude-opus-5-5), FREE_AI_MODEL for Free scans
-// (default claude-haiku-5-5, about 40 times cheaper), AI_EFFORT (default medium),
-// FREE_DAILY_SCANS (default 3), PRO_DAILY_SCANS (default 30).
-// To give Free the same model as Pro, set FREE_AI_MODEL to claude-opus-5-5.
+// OMEGA Lifestyle server function. Deploy as an Edge Function named "omega". Needs the ANTHROPIC_API_KEY secret.
+//  - label: a nutrition-label photo read by the cheap model (LABEL_AI_MODEL, default claude-haiku-5-5). If the
+//    photo shows a barcode instead, the model reads its digits and the product is looked up in Open Food Facts.
+//  - barcode: a barcode the phone already read, looked up in Open Food Facts (free; counts only when found).
+//  - text: "fill in the numbers from the name".
+//  - photo: an AI meal photo (Pro only, AI_MODEL, default claude-opus-5-5).
+//  - recipe (Pro), menu ("What should I order?": Pro, plus one free try a week on Free), usage, delete_account.
+// Two daily limits: label scans (label, barcode, text) FREE_LABEL_SCANS (default 3) and PRO_LABEL_SCANS (50);
+// meal photos (photo, recipe, menu) PRO_MEAL_PHOTOS (20), Pro only. FREE_AI_MODEL (default claude-haiku-5-5) is
+// used for Free's typed fill-ins and its weekly menu try. AI_EFFORT defaults to medium.
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 
 const PRO_MODEL = Deno.env.get("AI_MODEL") ?? "claude-opus-5-5";
 const FREE_MODEL = Deno.env.get("FREE_AI_MODEL") ?? "claude-haiku-5-5";
 const EFFORT = (Deno.env.get("AI_EFFORT") ?? "medium") as "low" | "medium" | "high";
-const FREE_DAILY = Number(Deno.env.get("FREE_DAILY_SCANS") ?? 3);
-const PRO_DAILY = Number(Deno.env.get("PRO_DAILY_SCANS") ?? 30);
+const LABEL_MODEL = Deno.env.get("LABEL_AI_MODEL") ?? "claude-haiku-5-5";
+const LABELS = { free: Number(Deno.env.get("FREE_LABEL_SCANS") ?? 3), pro: Number(Deno.env.get("PRO_LABEL_SCANS") ?? 50) };
+const PHOTOS = { free: 0, pro: Number(Deno.env.get("PRO_MEAL_PHOTOS") ?? 20) };
+const LABEL_KINDS = ["label", "barcode", "text"], PHOTO_KINDS = ["photo", "recipe", "menu"];
 // Server-side refusal fallback is available on the Opus/Sonnet/Fable models, not on Haiku.
 const usesFallback = (model: string) => !model.includes("haiku");
 
@@ -39,6 +44,65 @@ const PHOTO_SCHEMA = {
     carbs_g: { type: "number" },
   },
 };
+const LABEL_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["kind", "name", "serving_size", "servings_per_container", "calories", "protein_g", "carbs_g", "barcode_digits"],
+  properties: {
+    kind: { type: "string", enum: ["label", "barcode", "meal", "other"] },
+    name: { type: "string" },
+    serving_size: { type: "string" },
+    servings_per_container: { type: "number" },
+    calories: { type: "number" },
+    protein_g: { type: "number" },
+    carbs_g: { type: "number" },
+    barcode_digits: { type: "string" },
+  },
+};
+const LABEL_SYSTEM = `You read packaged-food photos for a personal food log. Decide what the photo shows:
+
+- "label": a Nutrition Facts panel or another printed nutrition label is readable. Copy the numbers for ONE serving exactly as printed: calories, protein in grams, total carbohydrate in grams. serving_size: the printed serving size, for example "2/3 cup (55g)". servings_per_container: as printed, or 0. name: the product name if you can see it, otherwise a short plain description. barcode_digits: "".
+- "barcode": no readable nutrition label, but a product barcode is visible. barcode_digits: the digits printed under the barcode, with no spaces. Use zeros and empty strings for the rest.
+- "meal": food on a plate or in a bowl, not a package. Use zeros and empty strings.
+- "other": anything else. Use zeros and empty strings.
+
+Round calories to whole numbers and grams to whole numbers.`;
+
+// Open Food Facts (openfoodfacts.org): free public food database, Open Database License. Same logic as
+// src/services/foodfacts.js in the app; keep the two in step.
+function fromOFF(p: Record<string, unknown> | null) {
+  if (!p) return null;
+  const n = (p.nutriments ?? {}) as Record<string, unknown>, sq = Number(p.serving_quantity) || 0;
+  const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
+  let kcal = num(n["energy-kcal_serving"]), prot = num(n.proteins_serving), carb = num(n.carbohydrates_serving), serving = String(p.serving_size ?? "");
+  if (kcal == null && num(n["energy_serving"]) != null) kcal = (num(n["energy_serving"]) as number) / 4.184;
+  if (kcal == null) {
+    let k100 = num(n["energy-kcal_100g"]);
+    if (k100 == null && num(n["energy_100g"]) != null) k100 = (num(n["energy_100g"]) as number) / 4.184;
+    if (k100 == null) return null;
+    const f = sq > 0 ? sq / 100 : 1;
+    kcal = k100 * f; prot = (num(n.proteins_100g) || 0) * f; carb = (num(n.carbohydrates_100g) || 0) * f;
+    if (!(sq > 0)) serving = "100 g";
+  }
+  const brand = String(p.brands ?? "").split(",")[0].trim(), name = String(p.product_name ?? "").trim() || "Packaged food";
+  const pq = Number(p.product_quantity) || 0;
+  return {
+    kind: "label", source: "barcode", name: (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name).slice(0, 60),
+    description: "From the barcode", serving_size: serving, servings_per_container: pq > 0 && sq > 0 ? Math.round(pq / sq) : 0,
+    calories: Math.round(kcal), protein_g: Math.round(prot || 0), carbs_g: Math.round(carb || 0),
+  };
+}
+async function lookupBarcode(code: string) {
+  const fields = "product_name,brands,serving_size,serving_quantity,product_quantity,nutriments";
+  for (const c of code.length === 12 ? [code, `0${code}`] : [code]) {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${fields}`, { headers: { "User-Agent": "OMEGALifestyle/1.0" } });
+    if (!res.ok && res.status !== 404) throw new Error(`openfoodfacts ${res.status}`);
+    const data = res.ok ? await res.json() : null;
+    if (data && data.status === 1) return fromOFF(data.product);
+  }
+  return null;
+}
+
 const NUTRI = { name: { type: "string" }, calories: { type: "number" }, protein_g: { type: "number" }, carbs_g: { type: "number" } };
 const RECIPE_SCHEMA = {
   type: "object",
@@ -153,11 +217,15 @@ Deno.serve(async (req) => {
 
     const { data: profile } = await admin.from("profiles").select("plan").eq("id", user.id).maybeSingle();
     const plan = profile?.plan === "pro" ? "pro" : "free";
-    const limit = plan === "pro" ? PRO_DAILY : FREE_DAILY;
     const model = plan === "pro" ? PRO_MODEL : FREE_MODEL;
-    const { data: usedRaw, error: usedError } = await admin.rpc("ai_used_today", { p_user: user.id, p_tz: validTz(body.tz) });
-    if (usedError) { console.error(usedError); return json({ error: "server" }, 500); }
-    const used = Number(usedRaw ?? 0);
+    const countToday = async (kinds: string[]) => {
+      const { data, error } = await admin.rpc("ai_used_today_kinds", { p_user: user.id, p_tz: validTz(body.tz), p_kinds: kinds });
+      if (error) throw error;
+      return Number(data ?? 0);
+    };
+    const labels = { used: await countToday(LABEL_KINDS), limit: LABELS[plan] };
+    const photos = { used: await countToday(PHOTO_KINDS), limit: PHOTOS[plan] };
+    const counts = () => ({ plan, labels, photos });
 
     // Free gets one "What should I order?" try a week (rolling 7 days); it doesn't use a daily scan.
     const lastFreeMenu = async () => {
@@ -165,14 +233,49 @@ Deno.serve(async (req) => {
       const { data } = await admin.from("ai_usage").select("created_at").eq("user_id", user.id).eq("kind", "menu_free").gte("created_at", since).order("created_at", { ascending: false }).limit(1);
       return (data && data[0] && data[0].created_at) || null;
     };
-    if (action === "usage") return json({ plan, used, limit, menu_last: plan === "free" ? await lastFreeMenu() : null });
-    if (!["photo", "text", "recipe", "menu"].includes(action)) return json({ error: "bad_request" }, 400);
-    if (action === "recipe" && plan !== "pro") return json({ error: "pro_only" }, 403);
+    if (action === "usage") return json({ ...counts(), menu_last: plan === "free" ? await lastFreeMenu() : null });
+    if (!["label", "barcode", "photo", "text", "recipe", "menu"].includes(action)) return json({ error: "bad_request" }, 400);
+    if ((action === "photo" || action === "recipe") && plan !== "pro") return json({ error: "pro_only" }, 403);
     const freeMenu = action === "menu" && plan === "free";
+    const pool = LABEL_KINDS.includes(action) ? labels : photos;
     if (freeMenu) {
       const last = await lastFreeMenu();
       if (last) return json({ error: "menu_week", menu_last: last }, 429);
-    } else if (used >= limit) return json({ error: "limit", plan, used, limit }, 429);
+    } else if (pool.used >= pool.limit) return json({ error: "limit", pool: pool === labels ? "labels" : "photos", ...counts() }, 429);
+    const logUse = async (kind: string, r?: { model?: string; usage?: { input_tokens?: number; output_tokens?: number } }) => {
+      await admin.from("ai_usage").insert({ user_id: user.id, kind, model: r?.model ?? null, input_tokens: r?.usage?.input_tokens ?? null, output_tokens: r?.usage?.output_tokens ?? null });
+      if (kind !== "menu_free") pool.used += 1;
+    };
+
+    // Barcodes: a free database lookup, no AI. Only found products count.
+    if (action === "barcode") {
+      const code = String(body.code ?? "");
+      if (!/^\d{8,14}$/.test(code)) return json({ error: "bad_request" }, 400);
+      const product = await lookupBarcode(code);
+      if (!product) return json({ error: "not_found", code, ...counts() }, 404);
+      await logUse("barcode");
+      return json({ result: product, ...counts() });
+    }
+    // Label photos: the cheap model reads the label, or the digits under a barcode for a database lookup.
+    if (action === "label") {
+      const image = typeof body.image === "string" ? body.image : "";
+      const mediaType = MEDIA.includes(body.media_type) ? body.media_type : "image/jpeg";
+      if (!image || image.length > 7_000_000) return json({ error: "bad_request" }, 400);
+      const read = await askClaude(LABEL_MODEL, LABEL_SYSTEM, [
+        { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
+        { type: "text", text: "What does this photo show, and what are the numbers?" },
+      ], LABEL_SCHEMA);
+      if ("error" in read) return json({ error: read.error, ...counts() }, read.error === "declined" ? 422 : 502);
+      await logUse("label", read);
+      const d = read.data;
+      if (d.kind === "barcode") {
+        const code = String(d.barcode_digits ?? "").replace(/\D/g, "");
+        const product = /^\d{8,14}$/.test(code) ? await lookupBarcode(code) : null;
+        if (!product) return json({ error: "not_found", code, ...counts() }, 404);
+        return json({ result: product, ...counts() });
+      }
+      return json({ result: { ...d, description: "Read from the label" }, ...counts() });
+    }
 
     let result;
     if (action === "photo") {
@@ -214,14 +317,10 @@ Deno.serve(async (req) => {
       if (!text) return json({ error: "bad_request" }, 400);
       result = await askClaude(model, TEXT_SYSTEM, [{ type: "text", text: `I ate: ${text}` }], TEXT_SCHEMA);
     }
-    if ("error" in result) return json({ error: result.error, plan, used, limit }, result.error === "declined" ? 422 : 502);
-
-    await admin.from("ai_usage").insert({
-      user_id: user.id, kind: freeMenu ? "menu_free" : action, model: result.model,
-      input_tokens: result.usage?.input_tokens ?? null, output_tokens: result.usage?.output_tokens ?? null,
-    });
-    if (freeMenu) return json({ result: result.data, plan, used, limit, menu_last: new Date().toISOString() });
-    return json({ result: result.data, plan, used: used + 1, limit });
+    if ("error" in result) return json({ error: result.error, ...counts() }, result.error === "declined" ? 422 : 502);
+    await logUse(freeMenu ? "menu_free" : action, result);
+    if (freeMenu) return json({ result: result.data, ...counts(), menu_last: new Date().toISOString() });
+    return json({ result: result.data, ...counts() });
   } catch (e) {
     console.error(e);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "server", detail: "Check the ANTHROPIC_API_KEY secret." }, 500);

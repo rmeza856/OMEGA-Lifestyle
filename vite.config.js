@@ -4,7 +4,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 // Relative base so the same build works on GitHub Pages (/OMEGA-Lifestyle/) or any other host.
 export default defineConfig({
   base: './',
-  build: { target: 'es2020', sourcemap: false },
+  build: {
+    target: 'es2020', sourcemap: false,
+    // The barcode reader and the PDF maker load only when first used, as their own files.
+    rollupOptions: { output: { manualChunks: id => (id.includes('@zxing') ? 'barcode-reader' : undefined) } }
+  },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
@@ -28,8 +32,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
-        // jsPDF's optional helpers (HTML rendering, SVG) aren't used by the monthly report; don't download them up front.
-        globIgnores: ['**/html2canvas*', '**/purify*', '**/index.es-*'],
+        // Not downloaded up front: jsPDF's unused helpers, and the barcode reader and PDF maker, which load the first
+        // time someone scans a barcode or makes a report (both need a connection then anyway).
+        globIgnores: ['**/html2canvas*', '**/purify*', '**/index.es-*', '**/barcode-reader*', '**/jspdf*'],
         navigateFallback: null,
         runtimeCaching: [
           { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } },
