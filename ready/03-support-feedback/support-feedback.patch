@@ -1,0 +1,187 @@
+diff --git a/src/css/feedback.css b/src/css/feedback.css
+new file mode 100644
+index 0000000..69cb4ef
+--- /dev/null
++++ b/src/css/feedback.css
+@@ -0,0 +1,6 @@
++/* Report a wrong estimate (scan results) and Contact support (Settings › Help). */
++.screen .report-link { justify-self: center; margin: -2px auto 0; color: var(--a-ink2); font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--a-ink3); }
++.screen .fb-text { width: 100%; min-height: 110px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--a-s2); color: var(--a-ink); font: 500 15px/1.45 var(--f-ui); resize: vertical; }
++.screen .fb-text:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
++.screen .fb-mail { color: var(--a-ink2); font-size: 13px; text-align: center; }
++.screen .fb-mail b { color: var(--a-ink); user-select: all; -webkit-user-select: all; }
+diff --git a/src/services/backend.js b/src/services/backend.js
+index 173c3ed..a0a4e08 100644
+--- a/src/services/backend.js
++++ b/src/services/backend.js
+@@ -35,6 +35,8 @@ function demo() {
+     },
+     async signUp(email, password) { return this.signIn(email, password); },
+     async signOut() { ls.set('omega.demo.session', null); listener(null); },
++    // Demo mode keeps reports on this phone (omega.demo.feedback) so the flow can be tried.
++    async sendFeedback(f) { await wait(500); const list = ls.get('omega.demo.feedback', []); list.push({ ...f, at: new Date().toISOString() }); ls.set('omega.demo.feedback', list.slice(-20)); return { ok: true }; },
+     async profile() { return { plan: plan(), source: plan() === 'pro' ? 'code' : null }; },
+     async redeem(code) { await wait(500); if (!DEMO_CODES.includes(String(code).trim().toUpperCase())) return 'invalid'; ls.set('omega.demo.plan', 'pro'); return 'ok'; },
+     async usage() { return out(); },
+@@ -153,6 +155,10 @@ function live(cfg) {
+       return { session: data.session };
+     },
+     async signOut() { await sb.auth.signOut(); },
++    async sendFeedback({ kind, reason, message, data }) {
++      const { error } = await sb.from('feedback').insert({ kind, reason: reason || null, message: message || null, data: data || null, app_version: '1.0' });
++      return error ? { error: navigator.onLine ? 'That didn’t send. Try again in a moment.' : 'You’re offline. Try again when you’re connected.' } : { ok: true };
++    },
+     async profile() {
+       const { data, error } = await sb.from('profiles').select('plan, pro_source').maybeSingle();
+       if (error || !data) return null;
+diff --git a/src/ui/feedback.js b/src/ui/feedback.js
+new file mode 100644
+index 0000000..f153a3d
+--- /dev/null
++++ b/src/ui/feedback.js
+@@ -0,0 +1,49 @@
++import { S } from '../data/model.js';
++import { SH, ACT, openSheet, closeSheet, sheetEl, renderSheet, okToast, toast } from './nav.js';
++import { ic } from '../lib/icons.js';
++import { esc } from '../lib/util.js';
++import { app } from '../services/app.js';
++import '../css/feedback.css';
++
++// Reports of wrong AI estimates (from a scan result) and messages to support (Settings › Help). In live mode
++// they're saved to the Supabase "feedback" table (migration 0005) for the owner to read; the photo isn't sent,
++// only what the AI answered. SUPPORT_EMAIL is shown so people can also write directly.
++export const SUPPORT_EMAIL = '{{EMAIL}}';
++const REASONS = [['food', 'Wrong food'], ['portion', 'Portion off'], ['numbers', 'Numbers off'], ['other', 'Something else']];
++
++// The report button under an AI result. Call with the scan state (S.ai).
++export const reportLink = () => `<button class="report-link" data-act="report-est">Wrong estimate? Tell us</button>`;
++ACT['report-est'] = () => {
++  const a = S.ai; if (!a || !a.res) return;
++  const r = a.res;
++  S.ui.fb = { kind: 'estimate', reason: null, back: 'photo', data: { mode: a.mode, kind: r.kind, source: r.source || 'ai', name: r.name, description: r.description, items: r.items || null, calories: r.calories, protein_g: r.protein_g, carbs_g: r.carbs_g, fat_g: r.fat_g, serving_size: r.serving_size || '', demo: !!a.demo, note: a.note || '' } };
++  openSheet('feedback', 'food');
++};
++ACT['contact-support'] = () => { S.ui.fb = { kind: 'support', reason: null, back: null, data: null }; openSheet('feedback', 'neutral'); };
++SH.feedback = () => {
++  const f = S.ui.fb || {}, est = f.kind === 'estimate';
++  return `<div class="grabber"></div><div class="sh-head"><h2>${est ? 'What looks wrong?' : 'Contact support'}</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
++  ${est ? `<p class="confirm-text">Thanks for helping the estimates get better. We’ll see “${esc(f.data.name || 'this scan')}” and its numbers, not your photo.</p>
++  <div class="opts" style="--n:2">${REASONS.map(([k, l]) => `<button class="chip${f.reason === k ? ' on' : ''}" data-act="fb-reason" data-r="${k}">${l}</button>`).join('')}</div>` : `<p class="confirm-text">A question, a problem, or an idea? Write it here and we’ll answer by email.</p>`}
++  <textarea class="fb-text" id="fb-text" maxlength="2000" placeholder="${est ? 'What should it have said? (optional)' : 'Your message'}"></textarea>
++  <p class="msg" data-k="fb-msg" role="alert"></p>
++  <button class="btn btn-accent wide" data-act="fb-send">Send</button>
++  ${SUPPORT_EMAIL.includes('@') ? `<p class="fb-mail">Or email <b>${esc(SUPPORT_EMAIL)}</b></p>` : ''}`;
++};
++ACT['fb-reason'] = b => {
++  const t = sheetEl().querySelector('#fb-text'), keep = t ? t.value : '';
++  S.ui.fb.reason = b.dataset.r; renderSheet();
++  const t2 = sheetEl().querySelector('#fb-text'); if (t2) t2.value = keep;
++};
++ACT['fb-send'] = async b => {
++  const f = S.ui.fb, sh = sheetEl(), message = sh.querySelector('#fb-text').value.trim(), msg = sh.querySelector('[data-k="fb-msg"]');
++  if (f.kind === 'support' && !message) { msg.className = 'msg bad'; msg.textContent = 'Write a message first.'; return; }
++  if (f.kind === 'estimate' && !f.reason && !message) { msg.className = 'msg bad'; msg.textContent = 'Pick what looks wrong, or write a note.'; return; }
++  b.disabled = true; b.innerHTML = '<span class="spin"></span>';
++  const r = await app.B.sendFeedback({ kind: f.kind, reason: f.reason, message, data: f.data });
++  b.disabled = false; b.textContent = 'Send';
++  if (r && r.error) { msg.className = 'msg bad'; msg.textContent = r.error; return; }
++  closeSheet();
++  if (f.back === 'photo' && S.ai && S.ai.res) setTimeout(() => openSheet('photo', 'food'), 380);
++  okToast(f.kind === 'estimate' ? 'Thanks, report sent' : 'Message sent. We’ll reply by email');
++};
+diff --git a/src/ui/food.js b/src/ui/food.js
+index d685fb6..66b42e1 100644
+--- a/src/ui/food.js
++++ b/src/ui/food.js
+@@ -9,6 +9,7 @@ import { completeMacros, filledNote } from '../services/macros.js';
+ import { adSlot } from '../services/ads.js';
+ import { prepImage } from '../services/image.js';
+ import { app } from '../services/app.js';
++import { reportLink } from './feedback.js';
+ import { openPro } from './pro.js';
+ import { sportOf, sportByGoalKey, goalOf, setGoal } from '../data/sports.js';
+ import { myMealsHtml, menuButton, addToDraft } from './meals.js';
+@@ -233,6 +234,7 @@ function mealBody(a) {
+     <p class="nf-foot">Portions are judged from the photo. Adjust anything that looks off.</p></div>
+   ${check ? `<p class="ai-check">${ic('sparkles', 15, 2.2)}<span><b>To be more exact:</b> ${esc(check)} Type the answer below and tap Re-check.</span></p>` : ''}
+   <div class="ai-note"><input id="ai-note" autocomplete="off" placeholder="Add a detail, e.g. 8 oz salmon" aria-label="Add a detail" value="${esc(a.note || '')}"><button class="lh-btn" data-act="recheck">Re-check</button></div>
++  ${reportLink()}
+   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
+ }
+ // Servings: − and + move by a quarter; the number itself can be typed (like 1.3).
+@@ -256,6 +258,7 @@ function labelBody(a) {
+     <div class="opts" style="--n:5">${[0.5, 1, 1.5, 2, 3].map(x => `<button class="chip${x === s ? ' on' : ''}" data-act="serv" data-v="${x}">${frac(x)}</button>`).join('')}</div>
+   </div>
+   <div class="nf" data-k="lbl-nf">${labelNums(a)}</div>
++  ${reportLink()}
+   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
+ }
+ const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
+diff --git a/src/ui/settings.js b/src/ui/settings.js
+index f1d66d4..2128730 100644
+--- a/src/ui/settings.js
++++ b/src/ui/settings.js
+@@ -1,3 +1,4 @@
++import './feedback.js';
+ import { S, MODE, targetOf, loadFromRecords } from '../data/model.js';
+ import { saveSettings } from '../data/actions.js';
+ import { allRecords, putRecord, dirtyRecords, wipeLocal } from '../data/db.js';
+@@ -60,6 +61,7 @@ R.settings = () => {
+       <div class="add-row"><input class="f-input" id="new-${list}" placeholder="${ph}" autocomplete="off"><button class="btn btn-quiet" data-act="rt-add" data-list="${list}">Add</button></div>
+     </div></div>`).join('')}
+ 
++    <div class="sgroup"><p class="sg-title">Help</p><div class="sg"><button class="sg-row sg-btn" data-act="contact-support"><span>${ic('mail', 17, 2)}Contact support</span>${ic('right', 16, 2.2)}</button></div><p class="sg-note">Found a wrong estimate? Tap “Wrong estimate? Tell us” under any scan result.</p></div>
+     <div class="sgroup"><p class="sg-title">Your data</p><div class="sg">
+       <button class="sg-row sg-btn" data-act="export"><span>${ic('download', 17, 2)}Export a backup</span>${ic('right', 16, 2.2)}</button>
+       <button class="sg-row sg-btn" data-act="export-csv"><span>${ic('list', 17, 2)}Export a spreadsheet</span><span class="sg-end">${isPro() ? '' : `<span class="pro-tag">${ic('crown', 10, 2.4)}PRO</span>`}${ic('right', 16, 2.2)}</span></button>
+diff --git a/supabase/migrations/0005_feedback.sql b/supabase/migrations/0005_feedback.sql
+new file mode 100644
+index 0000000..6e32592
+--- /dev/null
++++ b/supabase/migrations/0005_feedback.sql
+@@ -0,0 +1,18 @@
++-- OMEGA Lifestyle: reports of wrong AI estimates and messages to support.
++-- Run in Supabase SQL Editor after 0001-0004. Read them in Table Editor › feedback.
++create table if not exists public.feedback (
++  id bigint generated always as identity primary key,
++  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
++  kind text not null check (kind in ('estimate', 'support')),
++  reason text,
++  message text check (char_length(message) <= 2000),
++  data jsonb,
++  app_version text,
++  created_at timestamptz not null default now(),
++  handled boolean not null default false
++);
++alter table public.feedback enable row level security;
++-- People can send feedback for their own account but can't read anyone's, including their own (the owner reads it).
++drop policy if exists "send own feedback" on public.feedback;
++create policy "send own feedback" on public.feedback for insert to authenticated with check (user_id = auth.uid());
++create index if not exists feedback_new on public.feedback (created_at desc) where not handled;
+diff --git a/tests/smoke.mjs b/tests/smoke.mjs
+index 2c652fb..2171406 100644
+--- a/tests/smoke.mjs
++++ b/tests/smoke.mjs
+@@ -333,6 +333,11 @@ ok('day theme on', (await p.getAttribute('#app', 'data-look')) === 'day');
+ await p.fill('#app .page.current [data-k="cut"]', '2100'); await p.press('#app .page.current [data-k="cut"]', 'Tab'); await wait(400);
+ ok('custom cut target saved', (await text('#app [data-k="target"]')) === '2,100');
+ await shot('15-settings-day');
++await tap('[data-act="contact-support"]'); await wait(600);
++await sheetTap('[data-act="fb-send"]'); await wait(300);
++ok('support needs a message', (await text('#app .sheet [data-k="fb-msg"]')).includes('Write a message'));
++await p.fill('#fb-text', 'Hello'); await sheetTap('[data-act="fb-send"]'); await wait(1000);
++ok('support message sent', (await text('#app .toast')).includes('Message sent'));
+ await tap('[data-act="theme"][data-look="black"]'); await wait(700);
+ ok('Pro themes locked on Free', (await text('#app .sheet .pro-head p')).includes('themes are part of Pro') && (await p.getAttribute('#app', 'data-look')) === 'day');
+ await sheetTap('[data-act="close-sheet"]'); await wait(500);
+@@ -359,6 +364,10 @@ await p.setInputFiles('#snap-file', 'tests/meal.jpg'); await wait(2400);
+ ok('meal estimate shown', (await text('#app .sheet .ai-seen b')).length > 0 && await p.isVisible('#app .sheet [data-act="portion"]'));
+ ok('demo meal photo says it is a sample', (await text('#app .sheet .demo-note')).includes('not your photo') && (await text('#app .sheet .photo-tag')).includes('Sample answer'));
+ ok('meal estimate lists the items and asks one question', (await p.$$('#app .sheet .ai-items li')).length === 5 && (await text('#app .sheet .ai-check')).includes('To be more exact'));
++await sheetTap('[data-act="report-est"]'); await wait(600);
++await sheetTap('[data-act="fb-reason"][data-r="portion"]'); await wait(100);
++await p.fill('#fb-text', 'It was a pizza'); await sheetTap('[data-act="fb-send"]'); await wait(1400);
++ok('a wrong estimate can be reported, then the result comes back', (await text('#app .toast')).includes('report sent') && await p.isVisible('#app .sheet [data-act="portion"]') && (await p.evaluate(() => JSON.parse(localStorage.getItem('omega.demo.feedback') || '[]').at(-1)?.reason)) === 'portion');
+ await sheetTap('[data-act="portion"][data-v="0.5"]'); await wait(100);
+ ok('half portion halves calories', (await text('#app .sheet [data-nf="kcal"]')) === '320');
+ await shot('04-meal');

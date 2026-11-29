@@ -1,0 +1,72 @@
+diff --git a/index.html b/index.html
+index f376222..4cdf0a6 100644
+--- a/index.html
++++ b/index.html
+@@ -12,9 +12,6 @@
+   <meta name="apple-mobile-web-app-title" content="OMEGA">
+   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+-  <link rel="preconnect" href="https://fonts.googleapis.com">
+-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@400..800&display=swap">
+   <script src="config.js"></script>
+ </head>
+ <body>
+diff --git a/package.json b/package.json
+index aab76f1..d6a274a 100644
+--- a/package.json
++++ b/package.json
+@@ -10,6 +10,8 @@
+     "test": "node tests/smoke.mjs"
+   },
+   "dependencies": {
++    "@fontsource-variable/archivo": "^5.3.0",
++    "@fontsource-variable/inter": "^5.3.0",
+     "@supabase/supabase-js": "^2.47.10",
+     "@zxing/library": "^0.21.3",
+     "dexie": "^4.0.10",
+diff --git a/src/main.js b/src/main.js
+index 1cb3f7c..8342825 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -1,3 +1,6 @@
++// Fonts ship with the app (no request to Google Fonts): Inter for text, Archivo for numbers and titles.
++import '@fontsource-variable/inter/index.css';
++import '@fontsource-variable/archivo/standard.css';
+ import './styles.css';
+ import { S, DEMO_SETTINGS_ID, loadFromRecords } from './data/model.js';
+ import { allRecords, kvGet, kvSet, wipeLocal } from './data/db.js';
+diff --git a/src/styles.css b/src/styles.css
+index d85e017..ea8cca6 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -7,8 +7,8 @@
+   color-scheme: dark;
+   --food: #E76624; --gym: #9887EF; --run: #00A888; --good: #0AAC23; --good-ink: #53C556;
+   --swim: #3FD2E3; --bike: #B51F9E; --gold: #E6B731;
+-  --f-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+-  --f-num: "Archivo", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
++  --f-ui: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
++  --f-num: "Archivo Variable", "Archivo", "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+   --ease: cubic-bezier(.2, .8, .2, 1);
+ }
+ * { box-sizing: border-box; }
+diff --git a/vite.config.js b/vite.config.js
+index 3624ef4..0a2a3a5 100644
+--- a/vite.config.js
++++ b/vite.config.js
+@@ -35,12 +35,10 @@ export default defineConfig({
+         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+         // Not downloaded up front: jsPDF's unused helpers, and the barcode reader and PDF maker, which load the first
+         // time someone scans a barcode or makes a report (both need a connection then anyway).
+-        globIgnores: ['**/html2canvas*', '**/purify*', '**/index.es-*', '**/barcode-reader*', '**/jspdf*'],
++        globIgnores: ['**/*-cyrillic*', '**/*-greek*', '**/*-vietnamese*', '**/html2canvas*', '**/purify*', '**/index.es-*', '**/barcode-reader*', '**/jspdf*'],
+         navigateFallback: null,
+         runtimeCaching: [
+-          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } },
+-          { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'google-fonts-css' } },
+-          { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: 'CacheFirst', options: { cacheName: 'google-fonts', expiration: { maxEntries: 30, maxAgeSeconds: 31536000 }, cacheableResponse: { statuses: [0, 200] } } }
++          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } }
+         ]
+       }
+     })

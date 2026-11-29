@@ -1,0 +1,27 @@
+/* OMEGA Lifestyle legal pages: plain reading pages that work without the app (linked from the app, the
+   App Store listing and Stripe). Follow the phone's light or dark setting. */
+:root { --bg: #F2F3F5; --card: #FFFFFF; --ink: #12151B; --ink2: #4F5766; --line: rgba(16, 19, 26, .1); --accent: #C2501B; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0B0D11; --card: #15181E; --ink: #EEF0F4; --ink2: #A0A7B4; --line: rgba(255, 255, 255, .08); --accent: #F08A55; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 720px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 64px max(18px, env(safe-area-inset-left)); }
+.top { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; color: var(--ink2); font-size: 14px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.top a { color: inherit; text-decoration: none; }
+h1 { margin: 0 0 6px; font-size: 32px; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
+.date { margin: 0 0 24px; color: var(--ink2); font-size: 14px; }
+h2 { margin: 34px 0 8px; font-size: 20px; line-height: 1.3; }
+h3 { margin: 22px 0 6px; font-size: 16.5px; }
+p, li { color: var(--ink); }
+ul { padding-left: 22px; }
+li + li { margin-top: 4px; }
+a { color: var(--accent); }
+.box { margin: 18px 0; padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-top: 1px solid var(--line); }
+th { color: var(--ink2); font-size: 12.5px; letter-spacing: .05em; text-transform: uppercase; border-top: 0; }
+.wrap { overflow-x: auto; }
+.links { display: grid; gap: 10px; padding: 0; list-style: none; }
+.links a { display: block; padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; }
+.links small { display: block; margin-top: 2px; color: var(--ink2); font-weight: 400; }
+footer { margin-top: 40px; color: var(--ink2); font-size: 13.5px; }
