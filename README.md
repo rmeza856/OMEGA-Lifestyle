@@ -3,7 +3,7 @@
 **O**ptimize **M**acros, **E**ndurance, **G**ains, **A**thletics. A phone app for food and training, with one calendar that shows whether you're on track. Built as an installable web app for iPhone (home-screen name: OMEGA).
 
 - **Food:** calories, protein and carbs against a Maintenance, Cut or Bulk target you set. **Scan a label**: the phone reads a barcode and looks the product up in Open Food Facts (free), or the cheap AI reads the nutrition label; then you pick how many servings. **Snap a meal** (Pro): the AI estimates a plate of food and asks how much you ate. Or type it in.
-- **Train:** every sport you track, with a switcher at the top that remembers the last one.
+- **Training:** Analytics first (trends for every sport, then a page per sport), then every sport you track, with a switcher at the top that remembers the last pick.
   - **Gym:** build workouts once, then log weight and reps with last time's numbers filled in.
   - **Runs:** date, type, miles and time, with pace worked out.
   - **Swim:** Freestyle, Mixed, Drills or Open water; yards or meters; pace per 100.
@@ -27,4 +27,4 @@ npx vite preview --port 4173 & node tests/smoke.mjs   # 111-step end-to-end chec
 node tests/make-icons.mjs                             # redraw the app icons from src/lib/art.js
 ```
 
-Code map: `src/ui/` screens (`train.js` is the Train tab, sport picker and custom sports; `cardio.js` the Swim, Bike and custom sport pages; `meals.js` saved meals, recipe import and the menu helper), `src/data/` on-device storage, sync and the sports list (`sports.js`), `src/services/` backend, plan limits, ads, photo prep and exports (`exporter.js`), `supabase/` database SQL and the AI edge function.
+Code map: `src/ui/` screens (`train.js` is the Training tab, sport picker and custom sports; `stats.js` Analytics, drawn with `src/lib/charts.js`; `cardio.js` the Swim, Bike and custom sport pages; `meals.js` saved meals, recipe import and the menu helper), `src/data/` on-device storage, sync and the sports list (`sports.js`), `src/services/` backend, plan limits, ads, photo prep and exports (`exporter.js`), `supabase/` database SQL and the AI edge function.

@@ -357,6 +357,8 @@ await tap('[data-act="food-view"][data-v="today"]'); await wait(700);
 ok('Pro puts Snap a meal first', (await p.getAttribute('#app .page.current .actions > :first-child', 'for')) === 'snap-file');
 await p.setInputFiles('#snap-file', 'tests/meal.jpg'); await wait(2400);
 ok('meal estimate shown', (await text('#app .sheet .ai-seen b')).length > 0 && await p.isVisible('#app .sheet [data-act="portion"]'));
+ok('demo meal photo says it is a sample', (await text('#app .sheet .demo-note')).includes('not your photo') && (await text('#app .sheet .photo-tag')).includes('Sample answer'));
+ok('meal estimate lists the items and asks one question', (await p.$$('#app .sheet .ai-items li')).length === 5 && (await text('#app .sheet .ai-check')).includes('To be more exact'));
 await sheetTap('[data-act="portion"][data-v="0.5"]'); await wait(100);
 ok('half portion halves calories', (await text('#app .sheet [data-nf="kcal"]')) === '320');
 await shot('04-meal');

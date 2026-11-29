@@ -210,11 +210,20 @@ function photoTag(a) {
   if (a.phase !== 'result') return `${ic('image', 14, 2.2)}<span>Your photo</span>`;
   const demo = a.demo ? ' · sample' : '';
   if (a.res.source === 'barcode') return `${ic('scan', 14, 2.2)}<span>Barcode found</span>`;
-  return a.res.kind === 'label' ? `${ic('scan', 14, 2.2)}<span>Nutrition label found${demo}</span>` : `${ic('sparkles', 14, 2.2)}<span>AI estimate${demo}</span>`;
+  if (a.res.kind !== 'label' && a.demo) return `${ic('info', 14, 2.2)}<span>Sample answer, not your photo</span>`;
+  return a.res.kind === 'label' ? `${ic('scan', 14, 2.2)}<span>Nutrition label found${demo}</span>` : `${ic('sparkles', 14, 2.2)}<span>AI estimate</span>`;
+}
+// In demo mode no AI runs, so every meal photo gets the same sample answer. Say so plainly.
+const demoNote = () => `<div class="demo-note">${ic('info', 16, 2.2)}<span><b>This is a sample, not your photo.</b> The AI isn’t connected yet, so every meal photo shows this same answer. Once it’s set up, it reads your real photo.</span></div>`;
+function mealItems(r) {
+  const items = Array.isArray(r.items) ? r.items.filter(x => x && x.name) : [];
+  if (items.length < 2) return '';
+  return `<ul class="ai-items">${items.map(x => `<li><span>${esc(x.name)}${x.amount ? `<small>${esc(x.amount)}</small>` : ''}</span><b>${fmt(x.calories)}</b></li>`).join('')}</ul>`;
 }
 function mealBody(a) {
-  const v = a.vals;
-  return `<div class="ai-seen"><b>${esc(a.res.name)}</b><span>${esc(a.res.description)}</span></div>
+  const v = a.vals, check = String(a.res.check || '').trim();
+  return `${a.demo ? demoNote() : ''}<div class="ai-seen"><b>${esc(a.res.name)}</b><span>${esc(a.res.description)}</span></div>
+  ${mealItems(a.res)}
   <div class="portion"><p class="portion-q">How much did you eat?</p><div class="opts" style="--n:4">${PORTIONS.map(([l, x]) => `<button class="chip${a.portion === x ? ' on' : ''}" data-act="portion" data-v="${x}">${l}</button>`).join('')}</div></div>
   <div class="nf"><div class="nf-title">Nutrition estimate</div>
     <div class="nf-row nf-cal"><span>Calories</span><span class="nf-ctl">${stepBtn('kcal', -10)}<b data-nf="kcal">${fmt(v.kcal)}</b>${stepBtn('kcal', 10)}</span></div>
@@ -222,6 +231,7 @@ function mealBody(a) {
     <div class="nf-row"><span>Carbs</span><span class="nf-ctl">${stepBtn('c', -1)}<b data-nf="c">${fmt(v.c)} g</b>${stepBtn('c', 1)}</span></div>
     <div class="nf-row"><span>Fat</span><span class="nf-ctl">${stepBtn('f', -1)}<b data-nf="f">${fmt(v.f)} g</b>${stepBtn('f', 1)}</span></div>
     <p class="nf-foot">Portions are judged from the photo. Adjust anything that looks off.</p></div>
+  ${check ? `<p class="ai-check">${ic('sparkles', 15, 2.2)}<span><b>To be more exact:</b> ${esc(check)} Type the answer below and tap Re-check.</span></p>` : ''}
   <div class="ai-note"><input id="ai-note" autocomplete="off" placeholder="Add a detail, e.g. 8 oz salmon" aria-label="Add a detail" value="${esc(a.note || '')}"><button class="lh-btn" data-act="recheck">Re-check</button></div>
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }

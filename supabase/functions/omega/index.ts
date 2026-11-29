@@ -7,13 +7,16 @@
 //  - recipe (Pro), menu ("What should I order?": Pro, plus one free try a week on Free), usage, delete_account.
 // Two daily limits: label scans (label, barcode, text) FREE_LABEL_SCANS (default 3) and PRO_LABEL_SCANS (50);
 // meal photos (photo, recipe, menu) PRO_MEAL_PHOTOS (20), Pro only. FREE_AI_MODEL (default claude-haiku-5-5) is
-// used for Free's typed fill-ins and its weekly menu try. AI_EFFORT defaults to medium.
+// used for Free's typed fill-ins and its weekly menu try. AI_EFFORT defaults to medium; PHOTO_AI_EFFORT (meal
+// photos, default high) gives portion-judging more thought.
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 
 const PRO_MODEL = Deno.env.get("AI_MODEL") ?? "claude-opus-5-5";
 const FREE_MODEL = Deno.env.get("FREE_AI_MODEL") ?? "claude-haiku-5-5";
-const EFFORT = (Deno.env.get("AI_EFFORT") ?? "medium") as "low" | "medium" | "high";
+type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+const EFFORT = (Deno.env.get("AI_EFFORT") ?? "medium") as Effort;
+const PHOTO_EFFORT = (Deno.env.get("PHOTO_AI_EFFORT") ?? "high") as Effort;
 const LABEL_MODEL = Deno.env.get("LABEL_AI_MODEL") ?? "claude-haiku-5-5";
 const LABELS = { free: Number(Deno.env.get("FREE_LABEL_SCANS") ?? 3), pro: Number(Deno.env.get("PRO_LABEL_SCANS") ?? 50) };
 const PHOTOS = { free: 0, pro: Number(Deno.env.get("PRO_MEAL_PHOTOS") ?? 20) };
@@ -32,11 +35,19 @@ const json = (body: unknown, status = 200) =>
 const PHOTO_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "name", "description", "serving_size", "servings_per_container", "calories", "protein_g", "carbs_g", "fat_g"],
+  required: ["kind", "name", "description", "items", "check", "serving_size", "servings_per_container", "calories", "protein_g", "carbs_g", "fat_g"],
   properties: {
     kind: { type: "string", enum: ["meal", "label", "not_food"] },
     name: { type: "string" },
     description: { type: "string" },
+    items: {
+      type: "array",
+      items: {
+        type: "object", additionalProperties: false, required: ["name", "amount", "calories", "protein_g", "carbs_g", "fat_g"],
+        properties: { name: { type: "string" }, amount: { type: "string" }, calories: { type: "number" }, protein_g: { type: "number" }, carbs_g: { type: "number" }, fat_g: { type: "number" } },
+      },
+    },
+    check: { type: "string" },
     serving_size: { type: "string" },
     servings_per_container: { type: "number" },
     calories: { type: "number" },
@@ -140,9 +151,15 @@ const TEXT_SCHEMA = {
 
 const PHOTO_SYSTEM = `You estimate nutrition for a personal food log. The user sends one photo. Decide what it shows:
 
-- "label": a Nutrition Facts panel or another printed nutrition label is readable. Copy the numbers for ONE serving exactly as printed: calories, protein in grams, total carbohydrate in grams, total fat in grams. Put the printed serving size in serving_size (for example "2/3 cup (55g)") and the servings per container in servings_per_container (0 if it isn't shown). For name, use the product name if you can see it, otherwise a short plain description. description: "Read from the label".
-- "meal": food or drink to be eaten. Estimate the total for everything shown that one person would eat as pictured. Judge portion sizes from plates, bowls, hands, utensils and packaging. name: a short name of at most five words. description: one sentence listing the items with estimated amounts, for example "About 8 oz salmon, 1½ cups white rice and 1 cup broccoli". serving_size: "". servings_per_container: 0.
-- "not_food": the photo shows neither. Use zeros and empty strings.
+- "label": a Nutrition Facts panel or another printed nutrition label is readable. Copy the numbers for ONE serving exactly as printed: calories, protein in grams, total carbohydrate in grams, total fat in grams. Put the printed serving size in serving_size (for example "2/3 cup (55g)") and the servings per container in servings_per_container (0 if it isn't shown). For name, use the product name if you can see it, otherwise a short plain description. description: "Read from the label". items: []. check: "".
+- "meal": food or drink to be eaten. Estimate everything shown, item by item:
+  1. Name the dish for what it really is (for example "Mushroom and pepper pizza", not a generic guess). List every separate food and drink in items, including the sauces, dressings, cheese, butter and cooking oil you can see or that the dish almost always has.
+  2. Count pieces wherever you can (slices, wings, tacos, nuggets, cookies, rolls) and put the count and size in amount, for example "4 slices of a 14-inch pizza" or "about 6 oz".
+  3. Judge size from what's around the food: a dinner plate is about 10 to 11 inches across, a fork about 7 inches, a can 12 oz; a pizza box shows the pizza's size. Look at how high the food is piled, not only how wide.
+  4. For a dish from a well-known chain, or a standard restaurant item, use the typical published numbers for that item and size. Restaurant food usually has more oil, butter and cheese than home cooking.
+  5. Count only what's still there: leave out pieces that are already eaten or cut away.
+  Give each item's calories, protein, carbohydrate and fat for the amount shown. The totals (calories, protein_g, carbs_g, fat_g) are the sums of the items. name: at most five words. description: one sentence listing the items with their amounts. check: if one thing you can't see would change the total by more than about 20% (the pizza's size, the dressing, whether a soda is diet), ask about it in one short question; otherwise "". serving_size: "". servings_per_container: 0.
+- "not_food": the photo shows neither. Use zeros, empty strings and an empty items list.
 
 Round calories to the nearest 10 and grams to whole numbers. If the user adds a note, trust it over what you see in the photo.`;
 
@@ -174,13 +191,13 @@ function validTz(tz: unknown): string {
   try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return tz; } catch { return "UTC"; }
 }
 
-async function askClaude(model: string, system: string, content: Anthropic.Beta.BetaContentBlockParam[], schema: Record<string, unknown>) {
+async function askClaude(model: string, system: string, content: Anthropic.Beta.BetaContentBlockParam[], schema: Record<string, unknown>, effort: Effort = EFFORT) {
   const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
   const params: Record<string, unknown> = {
     model,
     max_tokens: 8000,
     system,
-    output_config: { effort: EFFORT, format: { type: "json_schema", schema } },
+    output_config: { effort, format: { type: "json_schema", schema } },
     messages: [{ role: "user", content }],
   };
   if (usesFallback(model)) { params.betas = ["server-side-fallback-2026-07-01"]; params.fallbacks = "default"; }
@@ -289,7 +306,14 @@ Deno.serve(async (req) => {
       result = await askClaude(model, PHOTO_SYSTEM, [
         { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
         { type: "text", text: note ? `Note from me: ${note}` : "What does this photo show, and what are the numbers?" },
-      ], PHOTO_SCHEMA);
+      ], PHOTO_SCHEMA, model.includes("haiku") ? EFFORT : PHOTO_EFFORT);
+      // A meal's totals are the sums of its items, so the list and the numbers always agree.
+      const d = "data" in result ? result.data : null;
+      if (d && d.kind === "meal" && Array.isArray(d.items) && d.items.length) {
+        const add = (k: string) => d.items.reduce((a: number, x: Record<string, unknown>) => a + (Number(x[k]) || 0), 0);
+        d.calories = Math.round(add("calories") / 10) * 10;
+        d.protein_g = Math.round(add("protein_g")); d.carbs_g = Math.round(add("carbs_g")); d.fat_g = Math.round(add("fat_g"));
+      }
     } else if (action === "recipe") {
       const image = typeof body.image === "string" ? body.image : "";
       const text = typeof body.text === "string" ? body.text.slice(0, 6000).trim() : "";

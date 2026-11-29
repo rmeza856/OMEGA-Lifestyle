@@ -900,3 +900,18 @@ body[data-look="gold"] { background: #0E0C08; }
 .screen .serv-in { width: 100%; max-width: 150px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--a-ink); text-align: center; font-family: var(--f-num); font-weight: 800; font-stretch: 92%; font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .screen .serv-in:focus { outline: none; background: var(--a-s2); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .screen .serv-hint { margin-top: -2px; color: var(--a-ink3); font-size: 12px; text-align: center; }
+
+/* meal photo: the items the AI counted, its one question, and the demo note */
+.screen .ai-items { display: grid; gap: 0; margin: -4px 0 0; padding: 4px 14px; border-radius: 16px; background: var(--a-s2); }
+.screen .ai-items li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; font-size: 14px; }
+.screen .ai-items li + li { border-top: 1px solid var(--a-line); }
+.screen .ai-items span { display: grid; min-width: 0; }
+.screen .ai-items small { color: var(--a-ink3); font-size: 12.5px; }
+.screen .ai-items b { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.screen .ai-items b::after { content: " kcal"; color: var(--a-ink3); font-weight: 500; font-size: 12px; }
+.screen .ai-check { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--a-ink2); font-size: 13.5px; line-height: 1.45; }
+.screen .ai-check .ic { flex: none; margin-top: 2px; color: var(--accent-ink); }
+.screen .ai-check b { color: var(--a-ink); font-weight: 650; }
+.screen .demo-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: rgba(230, 183, 49, .13); color: var(--a-ink2); font-size: 13.5px; line-height: 1.45; }
+.screen .demo-note .ic { flex: none; margin-top: 2px; color: var(--gold); }
+.screen .demo-note b { color: var(--a-ink); font-weight: 650; }

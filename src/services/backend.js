@@ -43,7 +43,18 @@ function demo() {
       if (plan() !== 'pro') return { error: 'pro_only' };
       if (full('photos')) return out({ error: 'limit', pool: 'photos' });
       await wait(1600); spend('photos');
-      const meal = { kind: 'meal', name: 'Chicken, rice & broccoli', description: 'About 6 oz grilled chicken, 1 cup white rice and 1 cup broccoli', serving_size: '', servings_per_container: 0, calories: 640, protein_g: 52, carbs_g: 68, fat_g: 18 };
+      const meal = {
+        kind: 'meal', name: 'Chicken, rice & broccoli', description: 'About 6 oz grilled chicken, 1 cup white rice, 1 cup broccoli and sweet chili sauce', serving_size: '', servings_per_container: 0,
+        items: [
+          { name: 'Grilled chicken breast', amount: 'about 6 oz', calories: 240, protein_g: 46, carbs_g: 0, fat_g: 6 },
+          { name: 'White rice', amount: 'about 1 cup', calories: 205, protein_g: 4, carbs_g: 45, fat_g: 0 },
+          { name: 'Broccoli', amount: 'about 1 cup', calories: 30, protein_g: 2, carbs_g: 6, fat_g: 0 },
+          { name: 'Sweet chili sauce', amount: 'about 2 tbsp', calories: 65, protein_g: 0, carbs_g: 17, fat_g: 0 },
+          { name: 'Cooking oil', amount: 'about 2½ tsp', calories: 100, protein_g: 0, carbs_g: 0, fat_g: 12 }
+        ],
+        check: 'Was the chicken cooked in oil or butter, and about how much?',
+        calories: 640, protein_g: 52, carbs_g: 68, fat_g: 18
+      };
       return out({ result: meal, demo: true });
     },
     // Nutrition label photo, read by the cheap model. Sample answer in demo mode.
