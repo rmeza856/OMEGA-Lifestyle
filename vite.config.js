@@ -35,12 +35,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         // Not downloaded up front: jsPDF's unused helpers, and the barcode reader and PDF maker, which load the first
         // time someone scans a barcode or makes a report (both need a connection then anyway).
-        globIgnores: ['**/html2canvas*', '**/purify*', '**/index.es-*', '**/barcode-reader*', '**/jspdf*'],
+        globIgnores: ['**/*-cyrillic*', '**/*-greek*', '**/*-vietnamese*', '**/html2canvas*', '**/purify*', '**/index.es-*', '**/barcode-reader*', '**/jspdf*'],
         navigateFallback: null,
         runtimeCaching: [
-          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } },
-          { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'google-fonts-css' } },
-          { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: 'CacheFirst', options: { cacheName: 'google-fonts', expiration: { maxEntries: 30, maxAgeSeconds: 31536000 }, cacheableResponse: { statuses: [0, 200] } } }
+          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } }
         ]
       }
     })

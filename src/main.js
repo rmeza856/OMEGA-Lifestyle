@@ -1,3 +1,6 @@
+// Fonts ship with the app (no request to Google Fonts): Inter for text, Archivo for numbers and titles.
+import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/archivo/standard.css';
 import './styles.css';
 import { S, DEMO_SETTINGS_ID, loadFromRecords } from './data/model.js';
 import { allRecords, kvGet, kvSet, wipeLocal } from './data/db.js';
@@ -5,7 +8,7 @@ import { syncNow, setSyncListener } from './data/sync.js';
 import { createBackend } from './services/backend.js';
 import { app } from './services/app.js';
 import { effectiveLook, freshUsage, applyUsage } from './services/plan.js';
-import { mount, show, refresh, setLook, closeSheet, sheetKind, ACT, TABS, TAB_OF, cur } from './ui/nav.js';
+import { mount, show, refresh, setLook, closeSheet, openSheet, sheetKind, ACT, TABS, TAB_OF, cur } from './ui/nav.js';
 import './ui/food.js';
 import './ui/gym.js';
 import './ui/runs.js';
@@ -110,7 +113,14 @@ window.addEventListener('online', () => syncNow());
 setInterval(() => { if (!document.hidden) syncNow(); }, 60000);
 
 (async () => {
-  app.B.onAuth(s => onSession(s));
+  app.B.onAuth(async s => { await onSession(s); askNewPassword(); });
   const session = await app.B.init();
   await onSession(session);
+  askNewPassword();
 })();
+// Opened from a password reset link: the person is signed in; ask for the new password once.
+function askNewPassword() {
+  if (!app.B.recovering || !S.session || S.ui.askedNewPw) return;
+  S.ui.askedNewPw = true; S.ui.recovering = true;
+  setTimeout(() => openSheet('newPw', 'neutral'), 700);
+}

@@ -9,6 +9,7 @@ import { completeMacros, filledNote } from '../services/macros.js';
 import { adSlot } from '../services/ads.js';
 import { prepImage } from '../services/image.js';
 import { app } from '../services/app.js';
+import { reportLink } from './feedback.js';
 import { openPro } from './pro.js';
 import { sportOf, sportByGoalKey, goalOf, setGoal } from '../data/sports.js';
 import { myMealsHtml, menuButton, addToDraft } from './meals.js';
@@ -230,9 +231,10 @@ function mealBody(a) {
     <div class="nf-row"><span>Protein</span><span class="nf-ctl">${stepBtn('p', -1)}<b data-nf="p">${fmt(v.p)} g</b>${stepBtn('p', 1)}</span></div>
     <div class="nf-row"><span>Carbs</span><span class="nf-ctl">${stepBtn('c', -1)}<b data-nf="c">${fmt(v.c)} g</b>${stepBtn('c', 1)}</span></div>
     <div class="nf-row"><span>Fat</span><span class="nf-ctl">${stepBtn('f', -1)}<b data-nf="f">${fmt(v.f)} g</b>${stepBtn('f', 1)}</span></div>
-    <p class="nf-foot">Portions are judged from the photo. Adjust anything that looks off.</p></div>
+    <p class="nf-foot">Portions are judged from the photo. Adjust anything that looks off. An estimate, not medical advice.</p></div>
   ${check ? `<p class="ai-check">${ic('sparkles', 15, 2.2)}<span><b>To be more exact:</b> ${esc(check)} Type the answer below and tap Re-check.</span></p>` : ''}
   <div class="ai-note"><input id="ai-note" autocomplete="off" placeholder="Add a detail, e.g. 8 oz salmon" aria-label="Add a detail" value="${esc(a.note || '')}"><button class="lh-btn" data-act="recheck">Re-check</button></div>
+  ${reportLink()}
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 // Servings: − and + move by a quarter; the number itself can be typed (like 1.3).
@@ -256,6 +258,7 @@ function labelBody(a) {
     <div class="opts" style="--n:5">${[0.5, 1, 1.5, 2, 3].map(x => `<button class="chip${x === s ? ' on' : ''}" data-act="serv" data-v="${x}">${frac(x)}</button>`).join('')}</div>
   </div>
   <div class="nf" data-k="lbl-nf">${labelNums(a)}</div>
+  ${reportLink()}
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
@@ -278,6 +281,8 @@ function aiFail(r) {
   if (r && r.error === 'offline') return ['You’re offline', 'Photo scans need a connection. You can type it in instead.'];
   if (r && r.error === 'declined') return ['Couldn’t read that photo', 'Try a different photo, or type it in.'];
   if (r && r.error === 'signed_out') return ['You’re signed out', 'Log in again to use photo scans.'];
+  if (r && r.error === 'slow_down') return ['Too many scans at once', 'Wait a minute, then try again.'];
+  if (r && r.error === 'paused') return ['Scans are paused for today', 'Something unusual happened, so AI scans are paused until tomorrow. Barcodes and typing still work.'];
   return ['Something went wrong', 'The scan didn’t finish. Try again, or type it in.'];
 }
 async function runPhoto() {

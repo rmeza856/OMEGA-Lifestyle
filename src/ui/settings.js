@@ -1,3 +1,4 @@
+import './feedback.js';
 import { S, MODE, targetOf, loadFromRecords } from '../data/model.js';
 import { saveSettings } from '../data/actions.js';
 import { allRecords, putRecord, dirtyRecords, wipeLocal } from '../data/db.js';
@@ -17,6 +18,9 @@ const field = (k, val, unit, ph = '') => `<span class="sg-field"><input class="s
 const diff = (a, b) => { const d = a - b; return d === 0 ? 'Same as maintenance' : `${fmt(Math.abs(d))} ${d < 0 ? 'below' : 'above'} maintenance`; };
 const kRule = g => g.mode === 'cut' ? `At or under ${fmt(targetOf(g))}` : g.mode === 'bulk' ? `At or over ${fmt(targetOf(g))}` : `Within ± ${g.kWin} kcal`;
 
+// Legal pages live in public/legal/ and open outside the app (also linked from sign-up and the login screen).
+const LEGAL = [['privacy.html', 'Privacy Policy', 'lock'], ['terms.html', 'Terms of Use', 'list'], ['health-data.html', 'Health data notice', 'info'], ['cookies.html', 'Cookies and storage', 'smartphone']];
+import '../css/legal.css';
 R.settings = () => {
   const g = S.settings, demo = app.B && app.B.mode === 'demo';
   const step = id => { const sp = sportOf(id), k = sp.goal; return `<div class="sg-row"><span class="sg-name"><i class="dot ${sp.dot} on"></i><span>${esc(sp.name)}</span></span><span class="stepper"><button data-act="step" data-k="${esc(k)}" data-d="-1" aria-label="Fewer">${ic('minus', 14, 2.6)}</button><b data-k="g-${esc(k)}">${goalOf(id)}</b>× a week<button data-act="step" data-k="${esc(k)}" data-d="1" aria-label="More">${ic('plus', 14, 2.6)}</button></span></div>`; };
@@ -60,6 +64,7 @@ R.settings = () => {
       <div class="add-row"><input class="f-input" id="new-${list}" placeholder="${ph}" autocomplete="off"><button class="btn btn-quiet" data-act="rt-add" data-list="${list}">Add</button></div>
     </div></div>`).join('')}
 
+    <div class="sgroup"><p class="sg-title">Help</p><div class="sg"><button class="sg-row sg-btn" data-act="contact-support"><span>${ic('mail', 17, 2)}Contact support</span>${ic('right', 16, 2.2)}</button></div><p class="sg-note">Found a wrong estimate? Tap “Wrong estimate? Tell us” under any scan result.</p></div>
     <div class="sgroup"><p class="sg-title">Your data</p><div class="sg">
       <button class="sg-row sg-btn" data-act="export"><span>${ic('download', 17, 2)}Export a backup</span>${ic('right', 16, 2.2)}</button>
       <button class="sg-row sg-btn" data-act="export-csv"><span>${ic('list', 17, 2)}Export a spreadsheet</span><span class="sg-end">${isPro() ? '' : `<span class="pro-tag">${ic('crown', 10, 2.4)}PRO</span>`}${ic('right', 16, 2.2)}</span></button>
@@ -68,8 +73,10 @@ R.settings = () => {
       <input type="file" id="import-file" accept="application/json,.json" data-change="import" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
     </div><p class="sg-note">${demo ? 'Demo mode: everything is saved on this phone only.' : 'Saved to your account, so it’s safe if you lose your phone.'}</p></div>
 
+    <div class="sgroup"><p class="sg-title">Legal</p><div class="sg">${LEGAL.map(([f, t, i]) => `<a class="sg-row sg-btn sg-link" href="legal/${f}" target="_blank" rel="noopener"><span>${ic(i, 17, 2)}${t}</span>${ic('right', 15, 2.4)}</a>`).join('')}</div></div>
     <div class="sgroup"><p class="sg-title">Account</p><div class="sg">
       <div class="sg-row"><span>${ic('mail', 17, 2)}${esc(S.email || 'Signed in')}</span></div>
+      <button class="sg-row sg-btn" data-act="change-pw"><span>${ic('key', 17, 2)}Change password</span></button>
       <button class="sg-row sg-btn" data-act="logout"><span>${ic('logout', 17, 2)}Log out</span></button>
       <button class="sg-row sg-btn danger" data-act="delete-account"><span>${ic('trash', 17, 2)}Delete account</span></button>
     </div><p class="sg-note">OMEGA Lifestyle 1.0${demo ? ' · demo mode' : ''}</p></div>

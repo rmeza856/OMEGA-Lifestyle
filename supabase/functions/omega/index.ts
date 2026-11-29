@@ -21,6 +21,12 @@ const LABEL_MODEL = Deno.env.get("LABEL_AI_MODEL") ?? "claude-haiku-5-5";
 const LABELS = { free: Number(Deno.env.get("FREE_LABEL_SCANS") ?? 3), pro: Number(Deno.env.get("PRO_LABEL_SCANS") ?? 50) };
 const PHOTOS = { free: 0, pro: Number(Deno.env.get("PRO_MEAL_PHOTOS") ?? 20) };
 const LABEL_KINDS = ["label", "barcode", "text"], PHOTO_KINDS = ["photo", "recipe", "menu"];
+// Safety limits on top of the daily ones: scans per person per minute (stops runaway loops and scripted abuse),
+// and a cap on AI calls per day across everyone (a circuit breaker for the bill; 0 turns it off).
+const PER_MINUTE = Number(Deno.env.get("AI_PER_MINUTE") ?? 6);
+const DAILY_CAP_ALL = Number(Deno.env.get("AI_DAILY_CAP_ALL_USERS") ?? 2000);
+// The largest request body accepted (photos are shrunk on the phone first; 3 menu pages fit easily).
+const MAX_BODY = 12_000_000;
 // Server-side refusal fallback is available on the Opus/Sonnet/Fable models, not on Haiku.
 const usesFallback = (model: string) => !model.includes("haiku");
 
@@ -227,6 +233,7 @@ Deno.serve(async (req) => {
     const user = auth?.user;
     if (authError || !user) return json({ error: "signed_out" }, 401);
 
+    if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "bad_request" }, 413);
     const body = await req.json().catch(() => ({}));
     const action = body.action;
 
@@ -256,6 +263,17 @@ Deno.serve(async (req) => {
     if (action === "usage") return json({ ...counts(), menu_last: plan === "free" ? await lastFreeMenu() : null });
     if (!["label", "barcode", "photo", "text", "recipe", "menu"].includes(action)) return json({ error: "bad_request" }, 400);
     if ((action === "photo" || action === "recipe") && plan !== "pro") return json({ error: "pro_only" }, 403);
+    // Safety limits (barcode lookups don't call the AI, so they only count toward the per-minute limit).
+    {
+      const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+      const { count: recent } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", minuteAgo);
+      if ((recent ?? 0) >= PER_MINUTE) return json({ error: "slow_down", ...counts() }, 429);
+      if (DAILY_CAP_ALL > 0 && action !== "barcode") {
+        const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+        const { count: all } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).gte("created_at", dayStart.toISOString());
+        if ((all ?? 0) >= DAILY_CAP_ALL) { console.error(`AI_DAILY_CAP_ALL_USERS reached: ${all}`); return json({ error: "paused", ...counts() }, 503); }
+      }
+    }
     const freeMenu = action === "menu" && plan === "free";
     const pool = LABEL_KINDS.includes(action) ? labels : photos;
     if (freeMenu) {

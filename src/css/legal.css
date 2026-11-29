@@ -1,0 +1,7 @@
+/* Legal: the sign-up agreement, Privacy · Terms under the login form, and the Settings › Legal links. */
+.screen .consent { display: flex; gap: 10px; align-items: flex-start; margin: 4px 2px 2px; color: var(--a-ink2); font-size: 13px; line-height: 1.45; text-align: left; }
+.screen .consent input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--food); }
+.screen .consent a, .screen .auth-legal a { color: var(--a-ink); text-decoration: underline; text-underline-offset: 2px; }
+.screen .auth-legal { margin-top: 14px; text-align: center; color: var(--a-ink3); font-size: 12.5px; }
+.screen .sg-link { color: var(--a-ink); text-decoration: none; }
+.screen .sg-link > .ic { color: var(--a-ink3); }

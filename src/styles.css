@@ -7,8 +7,8 @@
   color-scheme: dark;
   --food: #E76624; --gym: #9887EF; --run: #00A888; --good: #0AAC23; --good-ink: #53C556;
   --swim: #3FD2E3; --bike: #B51F9E; --gold: #E6B731;
-  --f-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --f-num: "Archivo", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-ui: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-num: "Archivo Variable", "Archivo", "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; }

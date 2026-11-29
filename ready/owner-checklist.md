@@ -5,12 +5,17 @@ None of this is code. Roughly in the order you'll need it. Prices are approximat
 ## Before anyone else uses OMEGA
 - [ ] **Connect the accounts** (SETUP.md): Anthropic key, Supabase, then test a real meal photo, label and barcode.
 - [ ] **Spend limits:** a monthly limit in the Anthropic console, and keep Supabase on the free plan until you need more.
-- [ ] **A support email** that isn't your personal one (a free Gmail like omega.support…@gmail.com works; a
-      custom address comes with a domain, below). It goes in the legal pages and the Help screen.
-- [ ] **Legal pages** (package 01): fill in your name, email and state; ideally have a lawyer review them once.
-- [ ] **An email sender** for password resets and sign-up emails (package 02 explains; needs a domain).
+- [ ] **REMINDER: create a support email** that isn't your personal one (a free Gmail like omega.support…@gmail.com
+      works; a custom address comes with a domain, below). Then tell Claude "my support email is …" so it goes in
+      the legal pages and the Help screen. Until then the pages point people to Settings › Help › Contact support.
+- [x] **Legal pages** (package 01): published 29 Nov 2026 for Ricardo Meza dba AVRIX, California. Ideally have a
+      lawyer review them once, especially before charging money.
+- [ ] **An email sender** for password resets and sign-up emails (SETUP.md step 2; needs a domain).
 
 ## Your business
+- [ ] **AVRIX name filing:** if you haven't yet, file a Fictitious Business Name statement for "AVRIX" with your
+      county clerk (California asks for it within 40 days of starting business, then a short newspaper notice).
+      Banks and Stripe usually ask for it to take payments under that name.
 - [ ] **Consider an LLC.** It keeps your personal savings separate from the app if something goes wrong
       (about $50–500 to form, depending on the state, plus a yearly fee). Then get a free EIN from the IRS and a
       separate bank account for Stripe payouts.
@@ -26,6 +31,10 @@ None of this is code. Roughly in the order you'll need it. Prices are approximat
 ## When you start charging (package 06)
 - [ ] Stripe account (needs your legal name or LLC, bank account, EIN or SSN).
 - [ ] Decide your refund rule (the Terms say "no refunds except where required by law or at our discretion").
+- [ ] **California's Automatic Renewal Law** applies to you: show the price and renewal terms right next to the pay
+      button, get a clear "I agree", email a receipt that says how to cancel, let people cancel online, and send a
+      reminder at least once a year with the price and how to cancel. Package 06 covers most of this; the yearly
+      reminder still needs adding.
 - [ ] Cancellation must be as easy as signing up and the price and renewal terms shown before paying. Package 06's
       checkout and Settings › Plan do both; Stripe emails a receipt.
 
@@ -39,9 +48,10 @@ None of this is code. Roughly in the order you'll need it. Prices are approximat
       (Apple requires its own payments for digital subscriptions bought in the iPhone app).
 - [ ] Apple's privacy "nutrition label": data collected = email, health and fitness, photos (processed, not
       kept), purchases; not used for tracking.
-- [ ] Account deletion in the app (already built) and a privacy policy URL (package 01).
+- [ ] Account deletion in the app (already built) and the privacy policy URL
+      (`https://rmeza856.github.io/OMEGA-Lifestyle/legal/privacy.html`).
 
 ## Keep an eye on
 - [ ] Supabase free projects pause after a week without use; the Pro plan ($25/month) stops that and adds backups.
-- [ ] The `feedback` table (package 03) for wrong estimates; they show what to improve.
+- [ ] The `feedback` table (Supabase › Table Editor) for wrong estimates; they show what to improve.
 - [ ] Your Anthropic usage page: cost per user per month against your $14–18 take-home per subscriber.

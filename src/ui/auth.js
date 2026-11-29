@@ -5,7 +5,11 @@ import { ic } from '../lib/icons.js';
 import { appIcon, omegaArt } from '../lib/art.js';
 import { num, fmt } from '../lib/util.js';
 import { app } from '../services/app.js';
+import './password.js';
 
+// The date of the legal pages a new account agrees to; stored in settings.consent with the time.
+const LEGAL_VERSION = '2026-11-29';
+const legalLink = (f, t) => `<a href="legal/${f}" target="_blank" rel="noopener">${t}</a>`;
 R.boot = () => `<div class="boot">${appIcon(72)}</div>`;
 R.login = () => {
   const signup = S.ui.authMode === 'signup';
@@ -16,9 +20,12 @@ R.login = () => {
       <input class="f-input" id="li-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
       <label class="f-label" for="li-pass">Password</label>
       <div class="pw"><input class="f-input" id="li-pass" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="${signup ? 'At least 6 characters' : 'Your password'}"><button type="button" class="pw-eye" data-act="pw-eye" aria-label="Show password">${ic('eye', 19, 2)}</button></div>
+      ${signup ? `<label class="consent"><input type="checkbox" id="li-consent"><span>I agree to the ${legalLink('terms.html', 'Terms of Use')} and ${legalLink('privacy.html', 'Privacy Policy')}, and to OMEGA keeping my food and training data to run the app (${legalLink('health-data.html', 'Health data notice')}).</span></label>` : ''}
+      ${signup ? '' : '<button type="button" class="forgot" data-act="forgot-pw">Forgot password?</button>'}
       <button type="submit" class="btn btn-accent wide" data-act="auth-submit">${signup ? 'Create account' : 'Log in'}</button>
       <p class="msg" data-k="auth-msg" role="alert"></p>
     </form>
+    <p class="auth-legal">${legalLink('privacy.html', 'Privacy')} · ${legalLink('terms.html', 'Terms')}</p>
     <p class="auth-foot">${signup ? 'Have an account? <button class="auth-link" data-act="auth-mode" data-m="login">Log in</button>' : 'New here? <button class="auth-link" data-act="auth-mode" data-m="signup">Create an account</button>'}${app.B && app.B.mode === 'demo' ? '<br><span class="demo-tag" style="margin-top:10px">Demo mode · nothing leaves this phone</span>' : ''}</p>
   </div>`;
 };
@@ -28,6 +35,9 @@ ACT['auth-submit'] = async (b, e) => {
   e.preventDefault();
   const p = cur(), email = p.querySelector('#li-email').value.trim(), pw = p.querySelector('#li-pass').value, msg = p.querySelector('[data-k="auth-msg"]');
   if (!email || !pw) { msg.className = 'msg bad'; msg.textContent = 'Enter your email and password.'; return; }
+  const consent = p.querySelector('#li-consent');
+  if (S.ui.authMode === 'signup' && consent && !consent.checked) { msg.className = 'msg bad'; msg.textContent = 'Please tick the box to agree before creating an account.'; return; }
+  if (S.ui.authMode === 'signup') { try { localStorage.setItem('omega.consent', JSON.stringify({ at: new Date().toISOString(), version: LEGAL_VERSION })); } catch { /* private mode */ } }
   const label = b.textContent; b.disabled = true; b.innerHTML = '<span class="spin"></span>'; msg.textContent = '';
   const res = S.ui.authMode === 'signup' ? await app.B.signUp(email, pw) : await app.B.signIn(email, pw);
   if (!cur() || cur().dataset.screen !== 'login') return;
@@ -66,7 +76,8 @@ ACT['ob-done'] = async () => {
   const p = cur(), v = id => p.querySelector(id).value.trim();
   const maint = Math.round(num(v('#ob-maint'), DEFAULT_SETTINGS.maint));
   const mode = (p.querySelector('.modes .on') || {}).dataset?.m || 'maint';
-  await saveSettings({ maint, cut: Math.round(num(v('#ob-cut'), maint - 500)), bulk: Math.round(num(v('#ob-bulk'), maint + 300)), protein: Math.round(num(v('#ob-p'), DEFAULT_SETTINGS.protein)), carbs: v('#ob-c') ? Math.round(num(v('#ob-c'))) : null, fat: v('#ob-f') ? Math.round(num(v('#ob-f'))) : null, mode, onboarded: true });
+  let consent = null; try { consent = JSON.parse(localStorage.getItem('omega.consent') || 'null'); } catch { /* ignore */ }
+  await saveSettings({ consent: consent || S.settings.consent || null, maint, cut: Math.round(num(v('#ob-cut'), maint - 500)), bulk: Math.round(num(v('#ob-bulk'), maint + 300)), protein: Math.round(num(v('#ob-p'), DEFAULT_SETTINGS.protein)), carbs: v('#ob-c') ? Math.round(num(v('#ob-c'))) : null, fat: v('#ob-f') ? Math.round(num(v('#ob-f'))) : null, mode, onboarded: true });
   touched = { cut: false, bulk: false };
   show('food', 'enter');
   setTimeout(() => okToast(`Goals saved · ${fmt(mode === 'cut' ? S.settings.cut : mode === 'bulk' ? S.settings.bulk : maint)} kcal a day`), 500);

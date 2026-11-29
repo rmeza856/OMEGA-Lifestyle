@@ -35,6 +35,12 @@ function demo() {
     },
     async signUp(email, password) { return this.signIn(email, password); },
     async signOut() { ls.set('omega.demo.session', null); listener(null); },
+    // Demo mode sends no email; the flow is shown so it can be tried.
+    async resetPassword() { await wait(600); return { info: 'Demo mode: no email is sent. Once accounts are connected, a reset link goes to this address.' }; },
+    async setPassword() { await wait(400); return { ok: true }; },
+    recovering: false,
+    // Demo mode keeps reports on this phone (omega.demo.feedback) so the flow can be tried.
+    async sendFeedback(f) { await wait(500); const list = ls.get('omega.demo.feedback', []); list.push({ ...f, at: new Date().toISOString() }); ls.set('omega.demo.feedback', list.slice(-20)); return { ok: true }; },
     async profile() { return { plan: plan(), source: plan() === 'pro' ? 'code' : null }; },
     async redeem(code) { await wait(500); if (!DEMO_CODES.includes(String(code).trim().toUpperCase())) return 'invalid'; ls.set('omega.demo.plan', 'pro'); return 'ok'; },
     async usage() { return out(); },
@@ -127,6 +133,7 @@ function demo() {
 }
 
 function live(cfg) {
+  const wasRecovery = /type=recovery/.test(location.hash);
   const sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   async function call(body) {
     try {
@@ -141,7 +148,17 @@ function live(cfg) {
   return {
     mode: 'live', sb,
     async init() { const { data } = await sb.auth.getSession(); return data.session; },
-    onAuth(cb) { sb.auth.onAuthStateChange((_e, session) => cb(session)); },
+    onAuth(cb) { sb.auth.onAuthStateChange((e, session) => { if (e === 'PASSWORD_RECOVERY') this.recovering = true; cb(session); }); },
+    // Set when the app was opened from a password reset link; main.js then opens "Set a new password".
+    recovering: wasRecovery,
+    async resetPassword(email) {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      return error ? { error: friendly(error.message) } : { info: 'If that email has an account, a reset link is on its way. Open it on this phone.' };
+    },
+    async setPassword(password) {
+      const { error } = await sb.auth.updateUser({ password });
+      return error ? { error: friendly(error.message) } : { ok: true };
+    },
     async signIn(email, password) {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       return error ? { error: friendly(error.message) } : { session: data.session };
@@ -153,6 +170,10 @@ function live(cfg) {
       return { session: data.session };
     },
     async signOut() { await sb.auth.signOut(); },
+    async sendFeedback({ kind, reason, message, data }) {
+      const { error } = await sb.from('feedback').insert({ kind, reason: reason || null, message: message || null, data: data || null, app_version: '1.0' });
+      return error ? { error: navigator.onLine ? 'That didn’t send. Try again in a moment.' : 'You’re offline. Try again when you’re connected.' } : { ok: true };
+    },
     async profile() {
       const { data, error } = await sb.from('profiles').select('plan, pro_source').maybeSingle();
       if (error || !data) return null;
