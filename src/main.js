@@ -19,6 +19,27 @@ import './ui/pro.js';
 import './ui/auth.js';
 import { refreshScanNote } from './ui/food.js';
 import { restoreSport, trainRoot, trainEntry } from './ui/train.js';
+import { registerSW } from 'virtual:pwa-register';
+
+// App updates: look for a new version each time the app is opened or comes back on screen, and switch to it
+// right away unless something is in progress (an open sheet, typing, or a workout), in which case it waits for
+// the next time the app is opened.
+let pendingUpdate = null;
+const updateIsSafe = () => !document.querySelector('.sheet-layer.open') && S.ui.screen !== 'gymActive' && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+const applyUpdate = () => { if (pendingUpdate && updateIsSafe()) { const go = pendingUpdate; pendingUpdate = null; go(true); } };
+if ('serviceWorker' in navigator) {
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() { pendingUpdate = updateSW; applyUpdate(); },
+    onRegisteredSW(_url, reg) {
+      if (!reg) return;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (pendingUpdate) applyUpdate(); else if (navigator.onLine) reg.update().catch(() => {});
+      });
+    }
+  });
+}
 
 const root = document.getElementById('app');
 mount(root);

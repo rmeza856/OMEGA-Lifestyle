@@ -11,8 +11,9 @@ export default defineConfig({
   },
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // New versions: src/main.js checks whenever the app is opened and reloads into the update at a safe moment.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg', 'config.js'],
       manifest: {
         name: 'OMEGA Lifestyle',
