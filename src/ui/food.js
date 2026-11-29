@@ -225,20 +225,27 @@ function mealBody(a) {
   <div class="ai-note"><input id="ai-note" autocomplete="off" placeholder="Add a detail, e.g. 8 oz salmon" aria-label="Add a detail" value="${esc(a.note || '')}"><button class="lh-btn" data-act="recheck">Re-check</button></div>
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-ai">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
-function labelBody(a) {
-  const s = a.serv, r = a.res, unit = s > 1 ? 'servings' : 'serving';
-  const t = { kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s, f: (r.fat_g || 0) * s };
-  return `<div class="ai-seen"><b>${esc(r.name)}</b><span>${r.source === 'barcode' ? 'From the barcode.' : 'Read from the label.'}${r.serving_size ? ` 1 serving is ${esc(r.serving_size)}.` : ''}${r.servings_per_container ? ` ${fmt(r.servings_per_container)} per container.` : ''}</span></div>
-  <div class="ask"><p class="ask-q">How many servings did you have?</p>
-    <div class="serv"><button class="nf-step" data-act="serv-step" data-d="-0.5" aria-label="Fewer servings">${ic('minus', 16, 2.6)}</button><div class="serv-n"><b>${frac(s)}</b><small>${unit}</small></div><button class="nf-step" data-act="serv-step" data-d="0.5" aria-label="More servings">${ic('plus', 16, 2.6)}</button></div>
-    <div class="opts" style="--n:5">${[0.5, 1, 1.5, 2, 3].map(x => `<button class="chip${x === s ? ' on' : ''}" data-act="serv" data-v="${x}">${frac(x)}</button>`).join('')}</div>
-  </div>
-  <div class="nf"><div class="nf-title">For ${frac(s)} ${unit}</div>
+// Servings: − and + move by a quarter; the number itself can be typed (like 1.3).
+const servStr = s => String(Math.round(s * 100) / 100);
+const servUnit = s => s === 1 ? 'serving' : 'servings';
+function labelNums(a) {
+  const s = a.serv, r = a.res, t = { kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s, f: (r.fat_g || 0) * s };
+  return `<div class="nf-title">For ${servStr(s)} ${servUnit(s)}</div>
     <div class="nf-row nf-cal"><span>Calories</span><b>${fmt(t.kcal)}</b></div>
     <div class="nf-row"><span>Protein</span><b>${fmt(t.p)} g</b></div>
     <div class="nf-row"><span>Carbs</span><b>${fmt(t.c)} g</b></div>
     <div class="nf-row"><span>Fat</span><b>${fmt(t.f)} g</b></div>
-    <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs · ${fmt(r.fat_g || 0)} g fat${r.source === 'barcode' ? '<br>Data from Open Food Facts. Check it against the package.' : ''}</p></div>
+    <p class="nf-foot">Per serving: ${fmt(r.calories)} kcal · ${fmt(r.protein_g)} g protein · ${fmt(r.carbs_g)} g carbs · ${fmt(r.fat_g || 0)} g fat${r.source === 'barcode' ? '<br>Data from Open Food Facts. Check it against the package.' : ''}</p>`;
+}
+function labelBody(a) {
+  const s = a.serv, r = a.res, unit = servUnit(s);
+  return `<div class="ai-seen"><b>${esc(r.name)}</b><span>${r.source === 'barcode' ? 'From the barcode.' : 'Read from the label.'}${r.serving_size ? ` 1 serving is ${esc(r.serving_size)}.` : ''}${r.servings_per_container ? ` ${fmt(r.servings_per_container)} per container.` : ''}</span></div>
+  <div class="ask"><p class="ask-q">How many servings did you have?</p>
+    <div class="serv"><button class="nf-step" data-act="serv-step" data-d="-1" aria-label="A quarter serving less">${ic('minus', 16, 2.6)}</button><label class="serv-n"><input class="serv-in" id="serv-in" data-in="serv-in" data-change="serv-in" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${servStr(s)}" aria-label="Servings"><small data-k="serv-unit">${unit}</small></label><button class="nf-step" data-act="serv-step" data-d="1" aria-label="A quarter serving more">${ic('plus', 16, 2.6)}</button></div>
+    <p class="serv-hint">− and + change it by ¼. Tap the number to type any amount, like 1.3.</p>
+    <div class="opts" style="--n:5">${[0.5, 1, 1.5, 2, 3].map(x => `<button class="chip${x === s ? ' on' : ''}" data-act="serv" data-v="${x}">${frac(x)}</button>`).join('')}</div>
+  </div>
+  <div class="nf" data-k="lbl-nf">${labelNums(a)}</div>
   <div class="sh-actions"><label class="btn btn-quiet" for="snap-file-2">${ic('camera', 18)}Retake</label><button class="btn btn-accent" data-act="add-label">${a.forMeal ? 'Add to meal' : 'Add to today'}</button></div>`;
 }
 const skeleton = () => `<div class="skel"><i style="width:62%;height:18px"></i><i style="width:88%"></i><i style="width:100%;height:118px;border-radius:14px"></i><i style="width:70%"></i></div>`;
@@ -332,10 +339,23 @@ ACT.nf = b => {
   const a = S.ai, k = b.dataset.k; a.vals[k] = Math.max(0, a.vals[k] + Number(b.dataset.d));
   sheetEl().querySelector(`[data-nf="${k}"]`).textContent = k === 'kcal' ? fmt(a.vals.kcal) : `${fmt(a.vals[k])} g`;
 };
-ACT.serv = b => { S.ai.serv = Number(b.dataset.v); renderSheet(); };
-ACT['serv-step'] = b => { S.ai.serv = Math.min(12, Math.max(0.5, S.ai.serv + Number(b.dataset.d))); renderSheet(); };
+// Updates the numbers in place, so typing in the servings box keeps the keyboard up.
+function setServ(v, typed = false) {
+  const a = S.ai; if (!a || !a.res || !(v > 0)) return;
+  a.serv = Math.round(Math.min(50, v) * 100) / 100;
+  const sh = sheetEl(), nf = sh.querySelector('[data-k="lbl-nf"]'), u = sh.querySelector('[data-k="serv-unit"]'), inp = sh.querySelector('#serv-in');
+  if (nf) nf.innerHTML = labelNums(a);
+  if (u) u.textContent = servUnit(a.serv);
+  if (inp && !typed) inp.value = servStr(a.serv);
+  sh.querySelectorAll('[data-act="serv"]').forEach(c => c.classList.toggle('on', Number(c.dataset.v) === a.serv));
+}
+ACT.serv = b => setServ(Number(b.dataset.v));
+// − and + snap to the quarter grid: 1.3 goes up to 1.5 and down to 1.25.
+ACT['serv-step'] = b => { const q = S.ai.serv * 4, up = Number(b.dataset.d) > 0; setServ(Math.max(0.25, (up ? Math.floor(q + 1e-9) + 1 : Math.ceil(q - 1e-9) - 1) / 4)); };
+INP['serv-in'] = t => { const v = num(t.value, NaN); if (v > 0 && v <= 50) setServ(v, true); };
+CHG['serv-in'] = t => { t.value = servStr(S.ai.serv); };
 ACT['add-ai'] = () => { const a = S.ai; if (a.forMeal) { addToDraft({ name: a.res.name, kcal: a.vals.kcal, p: a.vals.p, c: a.vals.c, f: a.vals.f }); return; } addEntry({ name: a.res.name, kcal: Math.round(a.vals.kcal), p: Math.round(a.vals.p), c: Math.round(a.vals.c), f: Math.round(a.vals.f), src: 'photo', thumb: a.thumb, note: a.portion !== 1 ? `${frac(a.portion)} portion` : '' }); };
-ACT['add-label'] = () => { const a = S.ai, s = a.serv, r = a.res; if (a.forMeal) { addToDraft({ name: `${r.name}${s !== 1 ? `, ${frac(s)} servings` : ''}`, kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s, f: (r.fat_g || 0) * s }); return; } addEntry({ name: r.name, kcal: Math.round(r.calories * s), p: Math.round(r.protein_g * s), c: Math.round(r.carbs_g * s), f: Math.round((r.fat_g || 0) * s), src: 'label', thumb: a.thumb, note: `${frac(s)} ${s > 1 ? 'servings' : 'serving'}` }); };
+ACT['add-label'] = () => { const a = S.ai, s = a.serv, r = a.res; if (a.forMeal) { addToDraft({ name: `${r.name}${s !== 1 ? `, ${frac(s)} servings` : ''}`, kcal: r.calories * s, p: r.protein_g * s, c: r.carbs_g * s, f: (r.fat_g || 0) * s }); return; } addEntry({ name: r.name, kcal: Math.round(r.calories * s), p: Math.round(r.protein_g * s), c: Math.round(r.carbs_g * s), f: Math.round((r.fat_g || 0) * s), src: 'label', thumb: a.thumb, note: `${frac(s)} ${servUnit(s)}` }); };
 
 // ----- type it in -----
 SH.manual = () => {

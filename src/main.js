@@ -10,6 +10,7 @@ import './ui/food.js';
 import './ui/gym.js';
 import './ui/runs.js';
 import './ui/train.js';
+import './ui/stats.js';
 import './ui/cardio.js';
 import './ui/meals.js';
 import './ui/cal.js';

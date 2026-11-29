@@ -3,14 +3,14 @@ import { ic } from '../lib/icons.js';
 
 // Screen registry: R = full pages, SH = bottom sheets, ACT = tap handlers, INP = typing handlers, CHG = change handlers.
 export const R = {}, SH = {}, ACT = {}, INP = {}, CHG = {};
-// Train holds every tracked sport (Gym, Runs, Swim, Bike and custom sports), with a switcher at the top.
+// Training (the train tab) holds Analytics and every tracked sport (Gym, Runs, Swim, Bike and custom sports), with a switcher at the top.
 export const TABS = ['food', 'train', 'cal', 'settings'];
 const TAB_IC = { food: 'food', train: 'train', cal: 'cal', settings: 'set' };
-const TAB_LABEL = { food: 'Food', train: 'Train', cal: 'Calendar', settings: 'Settings' };
-export const TAB_OF = { boot: 'food', login: 'food', pickSports: 'food', onboard: 'food', food: 'food', mealEdit: 'food', gym: 'train', gymActive: 'train', gymEdit: 'train', runs: 'train', swim: 'train', bike: 'train', custom: 'train', cal: 'cal', calDay: 'cal', settings: 'settings' };
-export const DOMAIN = { boot: 'neutral', login: 'neutral', pickSports: 'neutral', onboard: 'food', food: 'food', mealEdit: 'food', gym: 'gym', gymActive: 'gym', gymEdit: 'gym', runs: 'run', swim: 'swim', bike: 'bike', custom: 'gold', cal: 'cal', calDay: 'cal', settings: 'neutral' };
+const TAB_LABEL = { food: 'Food', train: 'Training', cal: 'Calendar', settings: 'Settings' };
+export const TAB_OF = { boot: 'food', login: 'food', pickSports: 'food', onboard: 'food', food: 'food', mealEdit: 'food', stats: 'train', statsSport: 'train', gym: 'train', gymActive: 'train', gymEdit: 'train', runs: 'train', swim: 'train', bike: 'train', custom: 'train', cal: 'cal', calDay: 'cal', settings: 'settings' };
+export const DOMAIN = { boot: 'neutral', login: 'neutral', pickSports: 'neutral', onboard: 'food', food: 'food', mealEdit: 'food', stats: 'neutral', statsSport: 'gym', gym: 'gym', gymActive: 'gym', gymEdit: 'gym', runs: 'run', swim: 'swim', bike: 'bike', custom: 'gold', cal: 'cal', calDay: 'cal', settings: 'neutral' };
 const AUTH = new Set(['boot', 'login', 'pickSports', 'onboard']);
-export const DEPTH = { food: 0, gym: 0, runs: 0, swim: 0, bike: 0, custom: 0, cal: 0, settings: 0, gymActive: 1, gymEdit: 1, calDay: 1, mealEdit: 1 };
+export const DEPTH = { food: 0, stats: 0, statsSport: 1, gym: 0, runs: 0, swim: 0, bike: 0, custom: 0, cal: 0, settings: 0, gymActive: 1, gymEdit: 1, calDay: 1, mealEdit: 1 };
 const EASE = 'cubic-bezier(.2,.8,.2,1)', SHEET = 'cubic-bezier(.32,.72,0,1)';
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TRANS = {

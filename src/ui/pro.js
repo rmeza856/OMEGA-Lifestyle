@@ -20,6 +20,7 @@ const REASONS = {
   menu: () => { const d = menuTryBack(); return `You’ve used this week’s free “What should I order?” try.${d ? ` It comes back ${d.toLocaleDateString('en-US', { weekday: 'long' })}.` : ''} Pro can use it whenever you eat out.`; },
   theme: 'Black, Midnight and Gold themes are part of Pro.',
   export: 'Spreadsheet export and the monthly PDF report are part of Pro.',
+  stats: 'Free shows your trends for the last 4 weeks. Pro adds 3 months and 1 year, so you can see a whole season.',
   default: 'Everything in OMEGA Lifestyle, with more AI scans and no ads.'
 };
 export function openPro(reason = 'default') { S.ui.proReason = reason; openSheet('pro', 'neutral'); }

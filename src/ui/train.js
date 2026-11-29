@@ -8,22 +8,24 @@ import { esc, uid } from '../lib/util.js';
 import { isPro, limits, canAddSport, canRemoveSport, canCustomSports } from '../services/plan.js';
 import { openPro } from './pro.js';
 
-// ----- Train tab: one page per sport, with a switcher at the top that remembers the last sport -----
-export const screenOf = id => (id && sportOf(id) ? sportOf(id).screen : 'train');
-const TRAIN_ROOTS = new Set(['gym', 'runs', 'swim', 'bike', 'custom', 'train']);
+// ----- Training tab: Analytics first, then one page per sport, with a switcher at the top that remembers
+// the last pick. 'stats' is the Analytics pill (src/ui/stats.js); it isn't a sport.
+export const STATS = 'stats';
+export const screenOf = id => (id === STATS ? 'stats' : id && sportOf(id) ? sportOf(id).screen : 'train');
+const TRAIN_ROOTS = new Set(['stats', 'gym', 'runs', 'swim', 'bike', 'custom', 'train']);
 const SPORT_SCREEN = { lift: 'gym', run: 'runs', swim: 'swim', bike: 'bike' };
 const remember = id => { try { localStorage.setItem('omega.sport', id); } catch { /* private mode */ } };
 
-function useSport(id) { S.ui.sport = id; if (id && isCustom(id)) S.ui.customId = id; }
+function useSport(id) { S.ui.sport = id; if (id && id !== STATS && isCustom(id)) S.ui.customId = id; }
 // Called after login: pick the last sport used on this phone, if it's still tracked.
 export function restoreSport() {
   let id = null; try { id = localStorage.getItem('omega.sport'); } catch { /* ignore */ }
-  const t = tracked(); if (!t.includes(id)) id = t[0] || null;
+  const t = tracked(); if (!(id === STATS && t.length) && !t.includes(id)) id = t[0] || null;
   useSport(id); S.ui.tabScreen.train = null;
 }
 // The top page of Train for the current sport.
 export function trainRoot() {
-  const t = tracked(); if (!t.includes(S.ui.sport)) useSport(t[0] || null);
+  const t = tracked(); if (!(S.ui.sport === STATS && t.length) && !t.includes(S.ui.sport)) useSport(t[0] || null);
   return screenOf(S.ui.sport);
 }
 // Where the Train tab button goes: back to a workout in progress or the builder, else the sport's page.
@@ -41,15 +43,16 @@ export function goSport(id, kind = 'fade') {
 
 // Header shared by every Train page: the tab title and the sport switcher.
 export function trainHead(id, right = '') {
-  const pills = tracked().map(x => {
+  const t = tracked(), stats = t.length ? `<button class="sw-pill${id === STATS ? ' on' : ''}" data-domain="neutral" data-act="train-go" data-sp="${STATS}" role="tab" aria-selected="${id === STATS}">${ic('chart', 16, 2.2)}<span>Analytics</span></button>` : '';
+  const pills = stats + t.map(x => {
     const sp = sportOf(x), on = x === id;
     return `<button class="sw-pill${on ? ' on' : ''}" data-domain="${sp.domain}" data-act="train-go" data-sp="${esc(x)}" role="tab" aria-selected="${on}">${ic(sp.icon, 16, 2.2)}<span>${esc(sp.name)}</span></button>`;
   }).join('');
-  return `<header class="ah"><div class="ah-row"><div><h1>Train</h1><p class="ah-sub">This week</p></div>${right}</div></header>
+  return `<header class="ah"><div class="ah-row"><div><h1>Training</h1><p class="ah-sub">${id === STATS ? 'Your trends' : 'This week'}</p></div>${right}</div></header>
   <nav class="sw" role="tablist" aria-label="Sports">${pills}<button class="sw-pill sw-add" data-act="sports-sheet" aria-label="Add or remove sports">${ic('plus', 16, 2.4)}</button></nav>`;
 }
 ACT['train-go'] = b => {
-  const id = b.dataset.sp, t = tracked(), from = S.ui.sport;
+  const id = b.dataset.sp, t = [STATS, ...tracked()], from = S.ui.sport;
   if (id === from && TRAIN_ROOTS.has(S.ui.screen)) return;
   goSport(id, t.indexOf(id) > t.indexOf(from) ? 'fwd' : 'back');
 };
@@ -71,8 +74,8 @@ export function sportRows() {
 }
 export function sportsNote() {
   const n = tracked().length, max = limits().sports;
-  return isPro() ? 'Pro tracks as many sports as you like. Minus hides a sport from Train and the calendar; what you logged is kept.'
-    : `Free tracks Food plus ${max} sports (${n} of ${max} in use). Minus hides a sport from Train and the calendar; what you logged is kept.`;
+  return isPro() ? 'Pro tracks as many sports as you like. Minus hides a sport from Training and the calendar; what you logged is kept.'
+    : `Free tracks Food plus ${max} sports (${n} of ${max} in use). Minus hides a sport from Training and the calendar; what you logged is kept.`;
 }
 ACT['sports-sheet'] = () => openSheet('sports', 'neutral');
 SH.sports = () => `<div class="grabber"></div><div class="sh-head"><h2>Your sports</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
@@ -82,6 +85,7 @@ function afterSportsChange(msg) {
   if (sheetKind === 'sports') renderSheet();
   const p = cur(), screen = p && p.dataset.screen;
   if (screen === 'settings') { const y = p.scrollTop; p.innerHTML = R.settings(); p.scrollTop = y; }
+  else if (screen === 'stats' || screen === 'statsSport') { const t = tracked(); if (screen === 'statsSport' && !t.includes(S.ui.statsSp)) show('stats', 'fade'); else if (!t.length) show('train', 'fade'); else { const y = p.scrollTop; p.innerHTML = R[screen](); p.scrollTop = y; } }
   else if (TRAIN_ROOTS.has(screen)) {
     const showing = screen === 'custom' ? S.ui.customId : BUILTIN.find(id => SPORT_SCREEN[id] === screen) || null;
     if (!showing || !isTracked(showing)) { const t = tracked(); if (t.length) goSport(t[t.length - 1], 'fade'); else show('train', 'fade'); }
@@ -95,7 +99,7 @@ ACT['sport-on'] = async b => {
   if (isCustom(id) && !canCustomSports()) { openPro('custom'); return; }
   if (!canAddSport(t.length)) { openPro('sports'); return; }
   await saveSettings({ sports: [...t, id] });
-  afterSportsChange(`${esc(sp.long)} added to Train`);
+  afterSportsChange(`${esc(sp.long)} added to Training`);
 };
 ACT['sport-off'] = async b => {
   const id = b.dataset.sp, sp = sportOf(id), t = tracked();
@@ -146,13 +150,13 @@ ACT['cs-save'] = async () => {
   await saveSettings({ customSports: [...list, def], ...(onPicker ? {} : { sports: [...tracked(), def.id] }) });
   closeSheet();
   if (onPicker) { S.ui.pick = [...(S.ui.pick || []), def.id]; cur().innerHTML = R.pickSports(); okToast(`${esc(name)} added`); return; }
-  afterSportsChange(`${esc(name)} added to Train`);
+  afterSportsChange(`${esc(name)} added to Training`);
 };
 ACT['cs-delete'] = () => openSheet('csDelete', 'gold');
 SH.csDelete = () => {
   const c = S.ui.cs, n = S.acts.filter(a => a.sport === c.id).length;
   return `<div class="grabber"></div><div class="sh-head"><h2>Delete ${esc(c.name)}?</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-  <p class="confirm-text">${esc(c.name)} is removed from Train and the calendar${n ? `, along with the ${n} ${n === 1 ? 'session' : 'sessions'} you logged` : ''}. This can’t be undone. To keep the sessions, tap minus in Settings › Sports instead.</p>
+  <p class="confirm-text">${esc(c.name)} is removed from Training and the calendar${n ? `, along with the ${n} ${n === 1 ? 'session' : 'sessions'} you logged` : ''}. This can’t be undone. To keep the sessions, tap minus in Settings › Sports instead.</p>
   <div class="row2"><button class="btn btn-quiet" data-act="close-sheet">Keep it</button><button class="btn btn-danger" data-act="cs-delete-now">Delete</button></div>`;
 };
 ACT['cs-delete-now'] = async () => {

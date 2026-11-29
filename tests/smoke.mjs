@@ -82,6 +82,13 @@ await p.setInputFiles('#label-file', 'tests/barcode.png'); await wait(2500);
 ok('barcode read and found in the database', (await text('#app .sheet .photo-tag')).includes('Barcode found') && (await text('#app .sheet .ai-seen b')) === 'Trailmix Co Oat Protein Bar');
 await sheetTap('[data-act="serv"][data-v="1.5"]'); await wait(100);
 ok('servings work for barcodes', (await text('#app .sheet .nf-cal b')) === '315');
+await sheetTap('[data-act="serv-step"][data-d="1"]'); await wait(100);
+ok('plus adds a quarter serving', (await p.inputValue('#serv-in')) === '1.75' && (await text('#app .sheet .nf-cal b')) === '368');
+await p.fill('#serv-in', '1.3'); await wait(100);
+ok('servings can be typed', (await text('#app .sheet .nf-cal b')) === '273' && (await text('#app .sheet .nf-title')) === 'For 1.3 servings');
+await sheetTap('[data-act="serv-step"][data-d="-1"]'); await wait(100);
+ok('minus snaps to the quarter below', (await p.inputValue('#serv-in')) === '1.25');
+await sheetTap('[data-act="serv"][data-v="1.5"]'); await wait(100);
 await shot('05b-barcode');
 await sheetTap('[data-act="add-label"]'); await wait(1500);
 ok('barcode counts as a label scan', (await text('#app .scan-left')).includes('1 of 3'));
@@ -196,10 +203,29 @@ ok('ad slot on free log', await p.isVisible('#app .page.current .ad-slot'));
 await shot('09-log-free');
 
 // --- Train tab: switcher holds Gym and Runs ---
-ok('tab bar is Food, Train, Calendar, Settings', (await p.$$eval('#app .tab span', els => els.map(e => e.textContent).join(','))) === 'Food,Train,Calendar,Settings');
+ok('tab bar is Food, Training, Calendar, Settings', (await p.$$eval('#app .tab span', els => els.map(e => e.textContent).join(','))) === 'Food,Training,Calendar,Settings');
 await p.click('#app .tab[data-tab="train"]'); await wait(700);
 ok('Train opens on Gym', (await p.getAttribute('#app .page.current', 'data-screen')) === 'gym');
-ok('switcher shows the 2 picked sports', (await p.$$eval('#app .page.current .sw-pill[data-sp]', els => els.map(e => e.dataset.sp).join(','))) === 'lift,run');
+ok('switcher shows Analytics, then the 2 picked sports', (await p.$$eval('#app .page.current .sw-pill[data-sp]', els => els.map(e => e.dataset.sp).join(','))) === 'stats,lift,run');
+ok('header says Training', (await text('#app .page.current .ah h1')) === 'Training');
+
+// --- Analytics: first pill; Free sees 4 weeks ---
+await tap('[data-act="train-go"][data-sp="stats"]'); await wait(900);
+ok('Analytics opens from the first pill', (await p.getAttribute('#app .page.current', 'data-screen')) === 'stats');
+ok('Analytics totals the seeded training', parseInt(await text('#app .page.current .st-kpi b'), 10) > 0 && await p.isVisible('#app .page.current .st-card svg.chart'));
+ok('a card per sport', (await p.$$('#app .page.current .st-sc')).length === 2);
+await p.click('#app .page.current .st-card .chit[data-i="26"]'); await wait(300);
+ok('tapping a bar shows its numbers', (await text('#app .page.current .st-card .ch-tip')).length > 5 && !!(await p.$('#app .page.current .st-card svg.has-hl')));
+await shot('20-analytics');
+await tap('[data-act="stats-range"][data-r="3m"]'); await wait(700);
+ok('longer ranges are Pro on Free', (await text('#app .sheet .pro-head p')).includes('last 4 weeks'));
+await sheetTap('[data-act="close-sheet"]'); await wait(500);
+await tap('[data-act="stats-sport"][data-sp="lift"]'); await wait(900);
+ok('gym page shows the exercise and its chart', (await p.getAttribute('#app .page.current', 'data-screen')) === 'statsSport' && (await p.$eval('#app .page.current .st-pick select', e => e.selectedOptions[0].textContent)) === 'Row' && (await p.$$('#app .page.current svg.chart')).length >= 2);
+await shot('20b-analytics-gym');
+await tap('[data-act="stats-back"]'); await wait(800);
+ok('back returns to Analytics', (await p.getAttribute('#app .page.current', 'data-screen')) === 'stats');
+await tap('[data-act="train-go"][data-sp="lift"]'); await wait(700);
 
 // --- gym ---
 await tap('[data-act="starters"]'); await wait(900);
@@ -285,7 +311,7 @@ ok('no week check while swims are missing', (await p.$$('#app .page.current .cal
 
 // --- swimming ---
 await p.click('#app .tab[data-tab="train"]'); await wait(700);
-ok('switcher swapped Runs for Swim', (await p.$$eval('#app .page.current .sw-pill[data-sp]', els => els.map(e => e.dataset.sp).join(','))) === 'lift,swim');
+ok('switcher swapped Runs for Swim', (await p.$$eval('#app .page.current .sw-pill[data-sp]', els => els.map(e => e.dataset.sp).join(','))) === 'stats,lift,swim');
 await tap('[data-act="train-go"][data-sp="swim"]'); await wait(700);
 await tap('[data-act="cd-type"][data-t="Drills"]');
 await p.fill('#cd-d', '1650'); await p.fill('#cd-t', '38:20'); await wait(100);
@@ -320,6 +346,11 @@ await tap('[data-act="open-pro"]'); await wait(600);
 await p.fill('#pro-code', 'omega-demo'); await sheetTap('[data-act="redeem"]'); await wait(1300);
 ok('code unlocks Pro', (await text('#app .page.current .plan-badge')).includes('Pro'));
 ok('Pro shows its scan limits', (await text('#app .page.current .sg-note')).includes('20 AI meal photos and 50 label'));
+await p.click('#app .tab[data-tab="train"]'); await wait(700);
+await tap('[data-act="train-go"][data-sp="stats"]'); await wait(800);
+await tap('[data-act="stats-range"][data-r="3m"]'); await wait(800);
+ok('Pro sees 3 months of trends', (await text('#app .page.current .st-seg.on')) === '3 months' && (await text('#app .page.current .st-card .st-ch b')) === 'Time training a week');
+await tap('[data-act="train-go"][data-sp="lift"]'); await wait(700);
 // --- Pro: AI meal photo with a portion choice ---
 await p.click('#app .tab[data-tab="food"]'); await wait(700);
 await tap('[data-act="food-view"][data-v="today"]'); await wait(700);
@@ -352,7 +383,7 @@ await sheetTap('[data-act="cs-save"]'); await wait(900);
 ok('custom sport added in gold', !!(await p.$('#app .page.current .sp-row[data-domain="gold"] [data-act="sport-off"]')));
 await shot('17b-settings-sports-pro');
 await p.click('#app .tab[data-tab="train"]'); await wait(700);
-ok('switcher holds 5 sports', (await p.$$('#app .page.current .sw-pill[data-sp]')).length === 5);
+ok('switcher holds Analytics and 5 sports', (await p.$$('#app .page.current .sw-pill[data-sp]')).length === 6);
 await tap('[data-act="train-go"][data-sp="bike"]'); await wait(700);
 await tap('[data-act="cd-type"][data-t="Road"]');
 await p.fill('#cd-mi', '18.2'); await p.fill('#cd-t', '1:05:30'); await wait(100);
