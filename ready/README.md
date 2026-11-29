@@ -17,6 +17,9 @@ Finished pieces that are **not in the app yet**. Each one was built and tested a
 
 ## For Claude (applying a package with little usage)
 
+**All of 01–05 at once:** `git apply --3way ready/all-01-to-05.patch` then `npm install`. Tested together:
+136 smoke steps passing (the separate patches overlap in a few lines; this one already has both sides merged).
+
 ```bash
 git apply --3way ready/<package>/<file>.patch   # from the repo root, on the working branch
 npm install                                     # only if package.json changed (05, 06)
