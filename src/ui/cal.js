@@ -54,7 +54,7 @@ function monthSummary(y, m) {
     <div class="wsum-row"><span class="wsum-k"><i class="dot f hit"></i>Food</span><span class="dc-sub">Hit ${fh} of ${fd} logged days</span><span></span></div>
     ${rows.map(r => { const tot = totalOf(r.id, r.items); return `<div class="wsum-row"><span class="wsum-k"><i class="dot ${r.sp.dot} on"></i><span>${esc(r.sp.name)}</span></span><span class="dc-sub">${plural(r.cnt, r.id === 'lift' ? 'workout' : r.sp.one)}${tot && r.cnt ? ` · ${tot}` : ''}</span><span></span></div>`; }).join('')}</section>`;
 }
-const lockCard = (title, text) => `<div class="lock-card">${ic('lock', 22, 2)}<b>${title}</b><span>${text}</span><button class="btn btn-accent" data-act="open-pro" data-reason="history">See OMEGA Pro</button></div>`;
+const lockCard = (title, text) => `<div class="lock-card">${ic('lock', 22, 2)}<b>${title}</b><span>${text}</span><button class="btn btn-accent" data-act="open-pro" data-reason="history">See AVRIX Pro</button></div>`;
 
 R.cal = () => {
   if (!S.ui.cal) { const t = new Date(); S.ui.cal = { y: t.getFullYear(), m: t.getMonth(), day: todayKey() }; }

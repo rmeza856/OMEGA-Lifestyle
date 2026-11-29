@@ -2,7 +2,7 @@ import { S, DEFAULT_SETTINGS } from '../data/model.js';
 import { saveSettings } from '../data/actions.js';
 import { R, ACT, INP, cur, show, okToast } from './nav.js';
 import { ic } from '../lib/icons.js';
-import { appIcon, omegaArt } from '../lib/art.js';
+import { appIcon, avrixArt, wordmark } from '../lib/art.js';
 import { num, fmt } from '../lib/util.js';
 import { app } from '../services/app.js';
 import './password.js';
@@ -13,14 +13,14 @@ const legalLink = (f, t) => `<a href="legal/${f}" target="_blank" rel="noopener"
 R.boot = () => `<div class="boot">${appIcon(72)}</div>`;
 R.login = () => {
   const signup = S.ui.authMode === 'signup';
-  return `<div class="login">${omegaArt()}
-    <div class="auth-brand">${appIcon(88)}<h1>OMEGA Lifestyle</h1><p class="tagline"><b>O</b>ptimize <b>M</b>acros, <b>E</b>ndurance, <b>G</b>ains, <b>A</b>thletics</p></div>
+  return `<div class="login">${avrixArt()}
+    <div class="auth-brand"><h1 aria-label="AVRIX">${wordmark()}</h1><p class="tagline"><span><b>A</b>thletics · <b>V</b>itality · <b>R</b>ecovery</span> <span><b>I</b>ntake · E<b>x</b>cellence</span></p></div>
     <form class="auth-form" novalidate data-k="auth-form">
       <label class="f-label" for="li-email">Email</label>
       <input class="f-input" id="li-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
       <label class="f-label" for="li-pass">Password</label>
       <div class="pw"><input class="f-input" id="li-pass" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="${signup ? 'At least 6 characters' : 'Your password'}"><button type="button" class="pw-eye" data-act="pw-eye" aria-label="Show password">${ic('eye', 19, 2)}</button></div>
-      ${signup ? `<label class="consent"><input type="checkbox" id="li-consent"><span>I agree to the ${legalLink('terms.html', 'Terms of Use')} and ${legalLink('privacy.html', 'Privacy Policy')}, and to OMEGA keeping my food and training data to run the app (${legalLink('health-data.html', 'Health data notice')}).</span></label>` : ''}
+      ${signup ? `<label class="consent"><input type="checkbox" id="li-consent"><span>I agree to the ${legalLink('terms.html', 'Terms of Use')} and ${legalLink('privacy.html', 'Privacy Policy')}, and to AVRIX keeping my food and training data to run the app (${legalLink('health-data.html', 'Health data notice')}).</span></label>` : ''}
       ${signup ? '' : '<button type="button" class="forgot" data-act="forgot-pw">Forgot password?</button>'}
       <button type="submit" class="btn btn-accent wide" data-act="auth-submit">${signup ? 'Create account' : 'Log in'}</button>
       <p class="msg" data-k="auth-msg" role="alert"></p>
@@ -60,7 +60,7 @@ R.onboard = () => {
       <label class="ob-f"><span>Fat g (optional)</span><input id="ob-f" inputmode="numeric" placeholder="None" value="${g.fat ?? ''}"></label>
     </div>
     <div><p class="f-label" style="margin-bottom:8px">Right now I’m…</p><div class="modes" role="radiogroup" aria-label="Goal">${[['maint', 'Maintaining'], ['cut', 'Cutting'], ['bulk', 'Bulking']].map(([m, l]) => `<button role="radio" aria-checked="${g.mode === m}" class="${g.mode === m ? 'on' : ''}" data-act="ob-mode" data-m="${m}">${l}</button>`).join('')}</div></div>
-    <button class="btn btn-accent wide" data-act="ob-done">Start using OMEGA</button>
+    <button class="btn btn-accent wide" data-act="ob-done">Start using AVRIX</button>
     <p class="note">Cut and bulk start 500 below and 300 above maintenance. Type your own numbers if you like.</p>
   </div>`;
 };

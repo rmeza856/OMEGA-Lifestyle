@@ -21,7 +21,7 @@ const REASONS = {
   theme: 'Black, Midnight and Gold themes are part of Pro.',
   export: 'Spreadsheet export and the monthly PDF report are part of Pro.',
   stats: 'Free shows your trends for the last 4 weeks. Pro adds 3 months and 1 year, so you can see a whole season.',
-  default: 'Everything in OMEGA Lifestyle, with more AI scans and no ads.'
+  default: 'Everything in AVRIX, with more AI scans and no ads.'
 };
 export function openPro(reason = 'default') { S.ui.proReason = reason; openSheet('pro', 'neutral'); }
 
@@ -29,11 +29,11 @@ SH.pro = () => {
   if (isPro() && (S.ui.proReason === 'limit' || S.ui.proReason === 'photo-limit')) return `<div class="grabber"></div><div class="sh-head"><h2>Daily AI limit reached</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
     <p class="confirm-text">${S.ui.proReason === 'photo-limit' ? `Pro includes ${LIMITS.pro.mealPhotos} meal photos a day (recipes and menu picks count too)` : `Pro includes ${LIMITS.pro.labelScans} label and barcode scans a day`}, and you’ve used them all. They reset at midnight. You can still type food in by hand.</p>
     <div class="row2"><button class="btn btn-quiet" data-act="close-sheet">Done</button><button class="btn btn-accent" data-act="manual">${ic('pencil', 17)}Type it in</button></div>`;
-  if (isPro()) return `<div class="grabber"></div><div class="sh-head"><h2>OMEGA Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
-    <div class="pro-head">${appIcon(64)}<span class="plan-badge pro">${ic('check', 13, 3)}Pro is on</span><p>${S.planSource === 'code' ? 'Unlocked with a code.' : 'Thanks for supporting OMEGA Lifestyle.'} AI meal photos, every sport, your full history and no ads.</p></div>
+  if (isPro()) return `<div class="grabber"></div><div class="sh-head"><h2>AVRIX Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+    <div class="pro-head">${appIcon(64)}<span class="plan-badge pro">${ic('check', 13, 3)}Pro is on</span><p>${S.planSource === 'code' ? 'Unlocked with a code.' : 'Thanks for supporting AVRIX.'} AI meal photos, every sport, your full history and no ads.</p></div>
     <button class="btn btn-quiet wide" data-act="close-sheet">Done</button>`;
   const r = S.ui.proReason || 'default';
-  return `<div class="grabber"></div><div class="sh-head"><h2>OMEGA Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
+  return `<div class="grabber"></div><div class="sh-head"><h2>AVRIX Pro</h2><button class="icon-btn" data-act="close-sheet" aria-label="Close">${ic('x', 20, 2.4)}</button></div>
   <div class="pro-head">${appIcon(64)}<p>${typeof REASONS[r] === 'function' ? REASONS[r]() : REASONS[r] || REASONS.default}</p></div>
   <ul class="pro-list">
     <li>${ic('check', 17, 3)}<span>AI meal photos on our most accurate AI (${LIMITS.pro.mealPhotos} a day)</span></li>
@@ -63,5 +63,5 @@ ACT.redeem = async b => {
   S.plan = 'pro'; S.planSource = 'code';
   S.usage = { ...S.usage, labels: { used: (S.usage.labels || {}).used || 0, limit: LIMITS.pro.labelScans }, photos: { used: (S.usage.photos || {}).used || 0, limit: LIMITS.pro.mealPhotos } };
   kvSet('plan', { plan: 'pro', source: 'code' });
-  setLook(effectiveLook()); closeSheet(); refresh(); setTimeout(() => okToast('OMEGA Pro unlocked'), 300);
+  setLook(effectiveLook()); closeSheet(); refresh(); setTimeout(() => okToast('AVRIX Pro unlocked'), 300);
 };

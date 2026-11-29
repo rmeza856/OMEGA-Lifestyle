@@ -29,7 +29,7 @@ R.settings = () => {
   return `<header class="ah"><h1>Settings</h1><p class="ah-sub">${esc(S.email || '')}</p></header>
   <div class="pg">
     <div class="sgroup"><p class="sg-title">Plan</p><div class="sg">
-      <div class="sg-row"><span>${isPro() ? `<span class="plan-badge pro">${ic('check', 12, 3)}OMEGA Pro</span>` : '<span class="plan-badge">OMEGA Free</span>'}</span><button class="lh-btn" data-act="open-pro">${isPro() ? 'Details' : 'Upgrade or enter a code'}</button></div>
+      <div class="sg-row"><span>${isPro() ? `<span class="plan-badge pro">${ic('check', 12, 3)}AVRIX Pro</span>` : '<span class="plan-badge">AVRIX Free</span>'}</span><button class="lh-btn" data-act="open-pro">${isPro() ? 'Details' : 'Upgrade or enter a code'}</button></div>
     </div><p class="sg-note">${isPro() ? `${limits().mealPhotos} AI meal photos and ${limits().labelScans} label or barcode scans a day, any number of sports, full history, no ads.` : `${limits().labelScans} label or barcode scans a day, Food plus ${limits().sports} sports, the last ${limits().logDays} days of history, and ads. AI meal photos are part of Pro.`}</p></div>
 
     <div class="sgroup"><p class="sg-title">Sports</p><div class="sg sp-list">${sportRows()}</div><p class="sg-note">${sportsNote()}</p></div>
@@ -79,7 +79,7 @@ R.settings = () => {
       <button class="sg-row sg-btn" data-act="change-pw"><span>${ic('key', 17, 2)}Change password</span></button>
       <button class="sg-row sg-btn" data-act="logout"><span>${ic('logout', 17, 2)}Log out</span></button>
       <button class="sg-row sg-btn danger" data-act="delete-account"><span>${ic('trash', 17, 2)}Delete account</span></button>
-    </div><p class="sg-note">OMEGA Lifestyle 1.0${demo ? ' · demo mode' : ''}</p></div>
+    </div><p class="sg-note">AVRIX 1.0${demo ? ' · demo mode' : ''}</p></div>
   </div>`;
 };
 
@@ -134,8 +134,8 @@ function rerender() { const p = cur(), y = p.scrollTop; p.innerHTML = R.settings
 // ----- Pro exports -----
 ACT['export-csv'] = async () => {
   if (!limits().exports) { openPro('export'); return; }
-  const file = new File([buildCSV()], `omega-export-${todayKey()}.csv`, { type: 'text/csv' });
-  if (await saveFile(file, 'OMEGA Lifestyle spreadsheet') !== 'cancelled') okToast('Spreadsheet ready');
+  const file = new File([buildCSV()], `avrix-export-${todayKey()}.csv`, { type: 'text/csv' });
+  if (await saveFile(file, 'AVRIX spreadsheet') !== 'cancelled') okToast('Spreadsheet ready');
 };
 ACT['export-pdf'] = () => { if (!limits().exports) { openPro('export'); return; } openSheet('report', 'neutral'); };
 SH.report = () => {
@@ -148,22 +148,22 @@ ACT['report-month'] = async b => {
   const y = Number(b.dataset.y), m = Number(b.dataset.m);
   b.disabled = true; b.querySelector('.ic:last-child')?.replaceWith(Object.assign(document.createElement('span'), { className: 'spin' }));
   try {
-    const blob = await buildPDF(y, m), file = new File([blob], `omega-report-${y}-${String(m + 1).padStart(2, '0')}.pdf`, { type: 'application/pdf' });
-    closeSheet(); if (await saveFile(file, `OMEGA Lifestyle ${MONTHS[m]} ${y}`) !== 'cancelled') okToast('Report ready');
+    const blob = await buildPDF(y, m), file = new File([blob], `avrix-report-${y}-${String(m + 1).padStart(2, '0')}.pdf`, { type: 'application/pdf' });
+    closeSheet(); if (await saveFile(file, `AVRIX ${MONTHS[m]} ${y}`) !== 'cancelled') okToast('Report ready');
   } catch (e) { console.warn('pdf', e); closeSheet(); toast(`${ic('info', 16, 2.2)}Couldn’t make the report. Try again.`); }
 };
 ACT.export = async () => {
   const recs = (await allRecords()).filter(r => !r.deleted).map(r => ({ id: r.id, kind: r.kind, data: r.data }));
-  const json = JSON.stringify({ app: 'omega', version: 1, exported: new Date().toISOString(), records: recs });
-  const file = new File([json], `omega-backup-${todayKey()}.json`, { type: 'application/json' });
-  if (await saveFile(file, 'OMEGA Lifestyle backup') === 'saved') okToast('Backup saved');
+  const json = JSON.stringify({ app: 'avrix', version: 1, exported: new Date().toISOString(), records: recs });
+  const file = new File([json], `avrix-backup-${todayKey()}.json`, { type: 'application/json' });
+  if (await saveFile(file, 'AVRIX backup') === 'saved') okToast('Backup saved');
 };
 CHG.import = async input => {
   const file = input.files && input.files[0]; input.value = ''; if (!file) return;
   try {
     const data = JSON.parse(await file.text());
     // Backups from before the rename (app: 'ambi') restore too.
-    if (!['omega', 'ambi'].includes(data.app) || !Array.isArray(data.records)) throw new Error('not an OMEGA backup');
+    if (!['avrix', 'omega', 'ambi'].includes(data.app) || !Array.isArray(data.records)) throw new Error('not an AVRIX backup');
     let n = 0;
     for (const r of data.records) {
       if (!r || !r.id || !['entry', 'workout', 'session', 'run', 'swim', 'bike', 'activity', 'meal', 'settings'].includes(r.kind)) continue;
@@ -171,7 +171,7 @@ CHG.import = async input => {
     }
     loadFromRecords(await allRecords(), S.settingsId); setLook(effectiveLook()); rerender(); syncNow();
     okToast(`Restored ${n} items`);
-  } catch { toast(`${ic('info', 16, 2.2)}That file isn’t an OMEGA Lifestyle backup`); }
+  } catch { toast(`${ic('info', 16, 2.2)}That file isn’t an AVRIX backup`); }
 };
 
 // ----- account -----

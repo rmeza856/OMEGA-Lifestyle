@@ -3,13 +3,13 @@ import { tz, todayKey } from '../lib/util.js';
 import { lookupBarcode } from './foodfacts.js';
 
 // One interface, two implementations:
-//  - live: Supabase (accounts, sync, promo codes, AI through the "omega" edge function)
+//  - live: Supabase (accounts, sync, promo codes, AI through the "avrix" edge function)
 //  - demo: everything on this device, sample AI answers. Used when config.js is blank.
 export function createBackend(cfg = {}) {
   return cfg.supabaseUrl && cfg.supabaseAnonKey ? live(cfg) : demo();
 }
 
-const DEMO_CODES = ['OMEGA-DEMO'];
+const DEMO_CODES = ['AVRIX-DEMO', 'OMEGA-DEMO']; // the old code still works in the demo
 // Daily limits, the same as the edge function's defaults: label scans (barcodes, label photos, typed fill-ins)
 // and meal photos (meal photos, recipes, menu picks; Pro only).
 const LIM = { free: { labels: 3, photos: 0 }, pro: { labels: 50, photos: 20 } };
@@ -137,7 +137,7 @@ function live(cfg) {
   const sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   async function call(body) {
     try {
-      const { data, error } = await sb.functions.invoke('omega', { body: { ...body, tz: tz() } });
+      const { data, error } = await sb.functions.invoke('avrix', { body: { ...body, tz: tz() } });
       if (!error) return data;
       let payload = null;
       try { payload = await error.context.json(); } catch { /* not JSON */ }

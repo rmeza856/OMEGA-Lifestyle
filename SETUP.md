@@ -1,19 +1,21 @@
-# Setting up OMEGA Lifestyle
+# Setting up AVRIX
 
-OMEGA Lifestyle runs in **demo mode** until it's connected to your accounts: everything works, data stays on the device, and AI answers are samples. Connecting it takes three free accounts, each set up once.
+AVRIX runs in **demo mode** until it's connected to your accounts: everything works, data stays on the device, and AI answers are samples. Connecting it takes three free accounts, each set up once.
 
 ## 1. GitHub (where the app lives online) — done
+The web address still says OMEGA-Lifestyle (it comes from the GitHub repository's name). To change it, see ready/owner-checklist.md › Web address.
+
 The code is in `rmeza856/OMEGA-Lifestyle`, and every change to `main` republishes the app at
 `https://rmeza856.github.io/OMEGA-Lifestyle/` (**Settings › Pages › Source: GitHub Actions**).
 
 The code is public, but it contains no keys or personal data. Your data lives in your Supabase account.
 
 ## 2. Supabase (logins, your saved data, Pro codes)
-1. Create a free account at supabase.com and a new project named `omega`. Pick the region closest to you and save the database password somewhere safe.
-2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_omega.sql` and press **Run**. Then do the same with `supabase/migrations/0002_sports.sql` (swimming, biking and custom sports) `supabase/migrations/0003_meals.sql` (saved meals, recipe import and the menu helper) `supabase/migrations/0004_scan_limits.sql` (separate limits for label scans and meal photos), `supabase/migrations/0005_feedback.sql` (support messages and wrong-estimate reports) and `supabase/migrations/0006_ai_usage_time.sql` (keeps the safety limits fast).
+1. Create a free account at supabase.com and a new project named `avrix`. Pick the region closest to you and save the database password somewhere safe.
+2. **SQL Editor › New query**: paste all of `supabase/migrations/0001_avrix.sql` and press **Run**. Then do the same with `supabase/migrations/0002_sports.sql` (swimming, biking and custom sports) `supabase/migrations/0003_meals.sql` (saved meals, recipe import and the menu helper) `supabase/migrations/0004_scan_limits.sql` (separate limits for label scans and meal photos), `supabase/migrations/0005_feedback.sql` (support messages and wrong-estimate reports) and `supabase/migrations/0006_ai_usage_time.sql` (keeps the safety limits fast).
 3. **Authentication › Sign In / Providers › Email**: turn **Confirm email** off. (On the free plan, Supabase's built-in email only reaches you, so friends couldn't confirm their accounts otherwise.)
    **Authentication › URL Configuration**: set **Site URL** to `https://rmeza856.github.io/OMEGA-Lifestyle/` and add the same address under **Redirect URLs**, so password-reset links open the app.
-4. **Edge Functions › Deploy a new function › Via Editor**: name it `omega`, replace the sample code with all of `supabase/functions/omega/index.ts`, and deploy.
+4. **Edge Functions › Deploy a new function › Via Editor**: name it `avrix`, replace the sample code with all of `supabase/functions/avrix/index.ts`, and deploy.
 5. **Edge Functions › Secrets**: add `ANTHROPIC_API_KEY` with your key from step 3 below.
 6. **Project Settings › API keys**: copy the **Project URL** and the **anon / publishable** key.
 7. On GitHub, open `public/config.js`, press the pencil to edit, paste both values, and commit. The site redeploys by itself.
@@ -42,7 +44,7 @@ Codes for friends, limited to 20 people and expiring at the end of 2026:
 
 ```sql
 insert into public.promo_codes (code, max_uses, expires_at, note)
-values ('OMEGA-FRIENDS', 20, '2026-12-31', 'Friends');
+values ('AVRIX-FRIENDS', 20, '2026-12-31', 'Friends');
 ```
 
 To make anyone Pro or Free by hand: **Table Editor › profiles**, change `plan`.
@@ -58,6 +60,6 @@ Open the link in **Safari** › **•••** › **Share** › **Add to Home Sc
 ## Changing the free plan later
 - Daily limits: Supabase **Edge Functions › Secrets** › `FREE_LABEL_SCANS` (default 3) and `PRO_LABEL_SCANS` (default 50) for label photos, barcodes and "fill in from the name"; `PRO_MEAL_PHOTOS` (default 20) for AI meal photos, recipes and menu picks (Pro only). Also update `src/services/plan.js` so the app shows the same numbers.
 - History, workout and sport limits (Free = Food + 2 sports), and whether Free may swap a sport later (`FREE_CAN_SWAP`): `src/services/plan.js`.
-- Ads: every ad spot goes through `src/services/ads.js`. Today it shows OMEGA's own "Go Pro" card. Swap in a real ad network there when OMEGA moves to the App Store.
+- Ads: every ad spot goes through `src/services/ads.js`. Today it shows AVRIX's own "Go Pro" card. Swap in a real ad network there when AVRIX moves to the App Store.
 - Safety limits (Supabase secrets): `AI_PER_MINUTE` (default 6 AI scans a minute per person) and `AI_DAILY_CAP_ALL_USERS` (default 2,000 AI calls a day across everyone, a circuit breaker for your bill; 0 turns it off). Uploads over 12 MB are refused. Raise the daily cap as you grow. Keep the monthly spend limit in the Anthropic console as the final backstop.
 - AI models: Supabase secrets `AI_MODEL` for meal photos, recipes and Pro's menu picks (default `claude-opus-5-5`), `LABEL_AI_MODEL` for label photos (default `claude-haiku-5-5`, about 40 times cheaper) and `FREE_AI_MODEL` for Free's typed fill-ins and weekly menu try (default `claude-haiku-5-5`). Test labels on real packages; if Haiku misreads them, set `LABEL_AI_MODEL` to `claude-sonnet-5-5`. Meal photos think harder than the rest (`PHOTO_AI_EFFORT`, default `high`; `AI_EFFORT`, default `medium`, covers everything else). If photos cost more than you want, set `PHOTO_AI_EFFORT` to `medium`.

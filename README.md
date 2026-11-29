@@ -1,6 +1,6 @@
-# OMEGA Lifestyle
+# AVRIX
 
-**O**ptimize **M**acros, **E**ndurance, **G**ains, **A**thletics. A phone app for food and training, with one calendar that shows whether you're on track. Built as an installable web app for iPhone (home-screen name: OMEGA).
+**A**thletics, **V**itality, **R**ecovery, **I**ntake, e**X**cellence. A phone app for food and training, with one calendar that shows whether you're on track. Built as an installable web app for iPhone (home-screen name: AVRIX).
 
 - **Food:** calories, protein and carbs against a Maintenance, Cut or Bulk target you set. **Scan a label**: the phone reads a barcode and looks the product up in Open Food Facts (free), or the cheap AI reads the nutrition label; then you pick how many servings. **Snap a meal** (Pro): the AI estimates a plate of food and asks how much you ate. Or type it in.
 - **Training:** Analytics first (trends for every sport, then a page per sport), then every sport you track, with a switcher at the top that remembers the last pick.

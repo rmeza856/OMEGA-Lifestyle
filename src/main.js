@@ -47,7 +47,7 @@ if ('serviceWorker' in navigator) {
 const root = document.getElementById('app');
 mount(root);
 show('boot');
-app.B = createBackend(window.OMEGA_CONFIG || window.AMBI_CONFIG || {});
+app.B = createBackend(window.AVRIX_CONFIG || window.OMEGA_CONFIG || window.AMBI_CONFIG || {});
 S.backendMode = app.B.mode;
 
 // Tab bar: go to the tab's last screen, or back to the top of the current one.

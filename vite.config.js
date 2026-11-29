@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Relative base so the same build works on GitHub Pages (/OMEGA-Lifestyle/) or any other host.
+// Relative base so the same build works on GitHub Pages (/OMEGA-Lifestyle/, the repository name) or any other host.
 export default defineConfig({
   base: './',
   build: {
@@ -16,8 +16,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg', 'config.js'],
       manifest: {
-        name: 'OMEGA Lifestyle',
-        short_name: 'OMEGA Lifestyle',
+        name: 'AVRIX',
+        short_name: 'AVRIX',
         description: 'Food, lifting, running, swimming and biking, with one calendar that shows whether you are on track.',
         start_url: './',
         scope: './',
@@ -38,7 +38,7 @@ export default defineConfig({
         globIgnores: ['**/*-cyrillic*', '**/*-greek*', '**/*-vietnamese*', '**/html2canvas*', '**/purify*', '**/index.es-*', '**/barcode-reader*', '**/jspdf*'],
         navigateFallback: null,
         runtimeCaching: [
-          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'omega-config' } }
+          { urlPattern: /\/config\.js$/, handler: 'NetworkFirst', options: { cacheName: 'avrix-config' } }
         ]
       }
     })

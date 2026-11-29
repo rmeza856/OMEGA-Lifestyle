@@ -1,5 +1,5 @@
--- OMEGA Lifestyle: swimming, biking and custom sports.
--- Run this after 0001_omega.sql (Supabase > SQL Editor > paste > Run). Safe to run again.
+-- AVRIX: swimming, biking and custom sports.
+-- Run this after 0001_avrix.sql (Supabase > SQL Editor > paste > Run). Safe to run again.
 --
 -- New record kinds synced from the app:
 --   swim      { date, type, d, u: 'yd'|'m', t (seconds), ts }

@@ -1,4 +1,4 @@
-// OMEGA Lifestyle server function. Deploy as an Edge Function named "omega". Needs the ANTHROPIC_API_KEY secret.
+// AVRIX server function. Deploy as an Edge Function named "avrix". Needs the ANTHROPIC_API_KEY secret.
 //  - label: a nutrition-label photo read by the cheap model (LABEL_AI_MODEL, default claude-haiku-5-5). If the
 //    photo shows a barcode instead, the model reads its digits and the product is looked up in Open Food Facts.
 //  - barcode: a barcode the phone already read, looked up in Open Food Facts (free; counts only when found).
@@ -114,7 +114,7 @@ function fromOFF(p: Record<string, unknown> | null) {
 async function lookupBarcode(code: string) {
   const fields = "product_name,brands,serving_size,serving_quantity,product_quantity,nutriments";
   for (const c of code.length === 12 ? [code, `0${code}`] : [code]) {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${fields}`, { headers: { "User-Agent": "OMEGALifestyle/1.0" } });
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${fields}`, { headers: { "User-Agent": "AVRIX/1.0" } });
     if (!res.ok && res.status !== 404) throw new Error(`openfoodfacts ${res.status}`);
     const data = res.ok ? await res.json() : null;
     if (data && data.status === 1) return fromOFF(data.product);

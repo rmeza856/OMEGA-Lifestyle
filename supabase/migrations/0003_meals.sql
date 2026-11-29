@@ -1,10 +1,10 @@
--- OMEGA Lifestyle: saved meals, recipe import and "What should I order?".
+-- AVRIX: saved meals, recipe import and "What should I order?".
 -- Run this after 0002_sports.sql (Supabase > SQL Editor > paste > Run). Safe to run again.
 --
 -- New record kind synced from the app:
 --   meal  { name, items: [{ name, kcal, p, c }], servings, src: 'log'|'built'|'recipe', created }
 --         For a recipe, items are the whole batch and one serving is the total divided by servings.
--- AI usage kinds written by the "omega" edge function now also include 'recipe', 'menu' (Pro, counts as a
+-- AI usage kinds written by the "avrix" edge function now also include 'recipe', 'menu' (Pro, counts as a
 -- daily scan) and 'menu_free' (Free's one try a week, which doesn't count toward the daily scans).
 
 alter table public.records drop constraint if exists records_kind_check;

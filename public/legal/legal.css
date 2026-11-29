@@ -1,4 +1,4 @@
-/* OMEGA Lifestyle legal pages: plain reading pages that work without the app (linked from the app, the
+/* AVRIX legal pages: plain reading pages that work without the app (linked from the app, the
    App Store listing and Stripe). Follow the phone's light or dark setting. */
 :root { --bg: #F2F3F5; --card: #FFFFFF; --ink: #12151B; --ink2: #4F5766; --line: rgba(16, 19, 26, .1); --accent: #C2501B; color-scheme: light; }
 @media (prefers-color-scheme: dark) { :root { --bg: #0B0D11; --card: #15181E; --ink: #EEF0F4; --ink2: #A0A7B4; --line: rgba(255, 255, 255, .08); --accent: #F08A55; color-scheme: dark; } }

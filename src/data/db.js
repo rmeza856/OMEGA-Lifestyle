@@ -2,6 +2,7 @@ import Dexie from 'dexie';
 
 // Everything the user logs is a "record": { id, kind, data, deleted, dirty, mtime }.
 // dirty = 1 means it still has to be sent to the account (sync.js).
+// Internal name from the app's earlier name, kept so the log already saved on phones stays. Users never see it.
 export const db = new Dexie('omega');
 db.version(1).stores({ records: 'id, kind, dirty', kv: 'k' });
 

@@ -1,4 +1,4 @@
--- OMEGA Lifestyle: reports of wrong AI estimates and messages to support.
+-- AVRIX: reports of wrong AI estimates and messages to support.
 -- Run in Supabase SQL Editor after 0001-0004. Read them in Table Editor › feedback.
 create table if not exists public.feedback (
   id bigint generated always as identity primary key,

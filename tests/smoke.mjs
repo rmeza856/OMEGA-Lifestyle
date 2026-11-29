@@ -2,7 +2,7 @@
 import { createRequire } from 'module';
 import fs from 'fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const URL = process.env.OMEGA_URL || process.env.AMBI_URL || 'http://localhost:4173/';
+const URL = process.env.AVRIX_URL || process.env.OMEGA_URL || process.env.AMBI_URL || 'http://localhost:4173/';
 const SHOTS = process.env.SHOTS || '';
 const results = [], errors = [];
 const ok = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
@@ -19,8 +19,8 @@ const wait = ms => p.waitForTimeout(ms);
 const text = async sel => (await p.textContent(sel)) || '';
 
 await p.goto(URL); await p.evaluate(() => document.fonts.ready); await wait(900);
-ok('login screen shows app name', (await text('#app .page.current .auth-brand h1')) === 'OMEGA Lifestyle');
-ok('home screen name is OMEGA', (await p.getAttribute('meta[name="apple-mobile-web-app-title"]', 'content')) === 'OMEGA');
+ok('login screen shows app name', (await p.getAttribute('#app .page.current .auth-brand h1', 'aria-label')) === 'AVRIX' && (await text('#app .page.current .auth-brand h1')) === 'VRIX');
+ok('home screen name is AVRIX', (await p.getAttribute('meta[name="apple-mobile-web-app-title"]', 'content')) === 'AVRIX' && (await p.title()) === 'AVRIX');
 await shot('01-login');
 await tap('[data-act="forgot-pw"]'); await wait(600);
 await p.fill('#fp-email', 'test@example.com'); await sheetTap('[data-act="fp-send"]'); await wait(900);
@@ -360,7 +360,7 @@ await p.click('#app .tab[data-tab="train"]'); await wait(700);
 await shot('16b-swim-day');
 await p.click('#app .tab[data-tab="settings"]'); await wait(700);
 await tap('[data-act="open-pro"]'); await wait(600);
-await p.fill('#pro-code', 'omega-demo'); await sheetTap('[data-act="redeem"]'); await wait(1300);
+await p.fill('#pro-code', 'avrix-demo'); await sheetTap('[data-act="redeem"]'); await wait(1300);
 ok('code unlocks Pro', (await text('#app .page.current .plan-badge')).includes('Pro'));
 ok('Pro shows its scan limits', (await text('#app .page.current .sg-note')).includes('20 AI meal photos and 50 label'));
 await p.click('#app .tab[data-tab="train"]'); await wait(700);

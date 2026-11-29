@@ -1,4 +1,4 @@
-// OMEGA Lifestyle payments. Deploy as an Edge Function named "billing" with "Enforce JWT verification" OFF
+// AVRIX payments. Deploy as an Edge Function named "billing" with "Enforce JWT verification" OFF
 // (Stripe's webhook has no Supabase login; the app's requests are checked below with the user's token).
 //  - POST { action: "checkout", plan: "month" | "6month" } from the app → { url } of a Stripe Checkout page.
 //  - POST { action: "portal" } from the app → { url } of Stripe's page to change the card or cancel.
@@ -47,7 +47,7 @@ async function syncSubscription(db: ReturnType<typeof admin>, sub: Stripe.Subscr
     const { data } = await db.from("profiles").select("id").eq("stripe_customer_id", customer).maybeSingle();
     userId = data?.id ?? null;
   }
-  if (!userId) { console.error(`No OMEGA user for Stripe customer ${customer}`); return; }
+  if (!userId) { console.error(`No AVRIX user for Stripe customer ${customer}`); return; }
   const { data: prof } = await db.from("profiles").select("plan, pro_source").eq("id", userId).maybeSingle();
   const pro = PRO_STATUSES.includes(sub.status);
   const update: Record<string, unknown> = {

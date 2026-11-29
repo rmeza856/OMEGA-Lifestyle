@@ -2,10 +2,10 @@
 
 None of this is code. Roughly in the order you'll need it. Prices are approximate (late 2026).
 
-## Before anyone else uses OMEGA
+## Before anyone else uses AVRIX
 - [ ] **Connect the accounts** (SETUP.md): Anthropic key, Supabase, then test a real meal photo, label and barcode.
 - [ ] **Spend limits:** a monthly limit in the Anthropic console, and keep Supabase on the free plan until you need more.
-- [ ] **REMINDER: create a support email** that isn't your personal one (a free Gmail like omega.support…@gmail.com
+- [ ] **REMINDER: create a support email** that isn't your personal one (a free Gmail like avrix.support…@gmail.com
       works; a custom address comes with a domain, below). Then tell Claude "my support email is …" so it goes in
       the legal pages and the Help screen. Until then the pages point people to Settings › Help › Contact support.
 - [x] **Legal pages** (package 01): published 29 Nov 2026 for Ricardo Meza dba AVRIX, California. Ideally have a
@@ -19,10 +19,17 @@ None of this is code. Roughly in the order you'll need it. Prices are approximat
 - [ ] **Consider an LLC.** It keeps your personal savings separate from the app if something goes wrong
       (about $50–500 to form, depending on the state, plus a yearly fee). Then get a free EIN from the IRS and a
       separate bank account for Stripe payouts.
-- [ ] **A domain**, like omegalifestyle.app (about $10–20 a year): a professional email, an email sender for
+- [ ] **A domain**, like avrix.app (about $10–20 a year): a professional email, an email sender for
       password resets, and later a nicer web address than github.io.
-- [ ] **Name check:** "OMEGA" is a famous watch brand with many trademarks. Before you spend on marketing or the
-      App Store, search the USPTO trademark database (tmsearch.uspto.gov) for OMEGA in classes 9 (apps) and
+- [x] **New name:** renamed from OMEGA Lifestyle to **AVRIX** on 29 Nov 2026 (legal reasons). The app, icons, legal
+      pages and guides all say AVRIX now.
+- [ ] **Web address:** it still says OMEGA-Lifestyle because it comes from the GitHub repository's name. To change it:
+      1) in the app, Settings › Your data › **Back up** (an iPhone home-screen app at a new address may start empty);
+      2) on GitHub, open the repository › **Settings › General › Repository name**, type `AVRIX`, press **Rename**;
+      3) the app moves to `https://rmeza856.github.io/AVRIX/` (the old address stops working); add it to your Home
+      Screen again and **Restore** your backup; 4) tell Claude, so it updates the links (and Supabase's Site URL).
+- [ ] **Name check for AVRIX:** before you spend on marketing or the App Store, search the USPTO trademark database
+      (tmsearch.uspto.gov) for AVRIX in classes 9 (apps), 42 (software) and
       44 (health and nutrition services), or ask a trademark attorney for a quick clearance (often $300–700).
       Renaming is cheap now and expensive later.
 - [ ] **Taxes:** subscription income is taxable; keep records from day one. Some states charge sales tax on
@@ -39,7 +46,7 @@ None of this is code. Roughly in the order you'll need it. Prices are approximat
       checkout and Settings › Plan do both; Stripe emails a receipt.
 
 ## Health and safety
-- [ ] Keep the "not medical advice" wording. Don't advertise OMEGA as treating or curing anything (that's FDA territory).
+- [ ] Keep the "not medical advice" wording. Don't advertise AVRIX as treating or curing anything (that's FDA territory).
 - [ ] Think about minors: the Terms say 13+, under 18 with a parent's permission. Calorie tracking can be risky for
       people with eating disorders; the Terms include a helpline.
 

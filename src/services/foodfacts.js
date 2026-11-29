@@ -1,6 +1,6 @@
 // Product lookups by barcode in Open Food Facts (openfoodfacts.org), a free public food database (data under the
 // Open Database License; the app credits it on the result). Used directly by demo mode; in live mode the
-// "omega" edge function does the same lookup so the daily scan limit can be counted on the server.
+// "avrix" edge function does the same lookup so the daily scan limit can be counted on the server.
 // The edge function has a copy of fromOFF(); keep the two in step.
 const FIELDS = 'product_name,brands,serving_size,serving_quantity,product_quantity,nutriments';
 

@@ -53,7 +53,7 @@ export async function buildPDF(y, m) {
   const newPage = () => { doc.addPage(); Y = 56; };
   // header band
   doc.setFillColor(231, 102, 36); doc.rect(0, 0, W, 6, 'F');
-  Y = 52; soft(); text('OMEGA LIFESTYLE · MONTHLY REPORT', L, 9, true);
+  Y = 52; soft(); text('AVRIX · MONTHLY REPORT', L, 9, true);
   Y = 80; ink(); text(r.title, L, 24, true);
   Y = 98; soft(); text(`${S.email || ''}${S.email ? ' · ' : ''}Made ${dayLabel(new Date())}`, L, 9.5);
   // food summary

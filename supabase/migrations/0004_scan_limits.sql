@@ -1,7 +1,7 @@
--- OMEGA Lifestyle: separate daily limits for label scans and meal photos.
+-- AVRIX: separate daily limits for label scans and meal photos.
 -- Run this after 0003_meals.sql (Supabase > SQL Editor > paste > Run). Safe to run again.
 --
--- The "omega" edge function now counts two things per day:
+-- The "avrix" edge function now counts two things per day:
 --   label scans: kinds 'label' (label photo), 'barcode' (database lookup) and 'text' (fill in from the name)
 --   meal photos: kinds 'photo' (AI meal photo), 'recipe' and 'menu' (Pro only)
 -- 'menu_free' (Free's one "What should I order?" try a week) counts toward neither.

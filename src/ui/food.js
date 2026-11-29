@@ -144,7 +144,7 @@ function foodLog() {
   </section>
   ${adSlot('food-log')}
   <div class="log"><div class="log-hd"><span>Day</span><span>kcal</span><span>Prot</span><span>Carbs</span><span>Fat</span><span></span></div>${html}</div>
-  ${hidden ? `<div class="lock-row">${ic('lock', 20, 2)}<div><b>${hidden} older ${hidden === 1 ? 'day' : 'days'}</b><span>Your full history is part of OMEGA Pro.</span></div><button class="btn btn-quiet" style="height:38px" data-act="open-pro" data-reason="history">See Pro</button></div>` : ''}`;
+  ${hidden ? `<div class="lock-row">${ic('lock', 20, 2)}<div><b>${hidden} older ${hidden === 1 ? 'day' : 'days'}</b><span>Your full history is part of AVRIX Pro.</span></div><button class="btn btn-quiet" style="height:38px" data-act="open-pro" data-reason="history">See Pro</button></div>` : ''}`;
 }
 
 // ----- today page live updates -----
@@ -312,7 +312,7 @@ async function runPhoto() {
 // outside websites are blocked, so say that instead of "offline".
 function lookupFailed(code) {
   let framed = true; try { framed = window.top !== window.self; } catch { /* cross-origin frame */ }
-  if (framed) return { phase: 'error', errAct: '', errTitle: 'Barcodes don’t work in this preview', err: `The barcode (${code}) was read, but the claude.ai preview can’t reach the food database. Open OMEGA from your home screen to look up barcodes.` };
+  if (framed) return { phase: 'error', errAct: '', errTitle: 'Barcodes don’t work in this preview', err: `The barcode (${code}) was read, but the claude.ai preview can’t reach the food database. Open AVRIX from your home screen to look up barcodes.` };
   if (!navigator.onLine) return { phase: 'error', errAct: 'retry', errTitle: 'You’re offline', err: 'Barcode lookups need a connection. Try again when you’re back online, or type it in.' };
   return { phase: 'error', errAct: 'retry', errTitle: 'Couldn’t reach the food database', err: `The barcode (${code}) was read, but the database didn’t answer. Try again in a moment, or snap the nutrition label.` };
 }

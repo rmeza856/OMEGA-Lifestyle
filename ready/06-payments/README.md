@@ -19,7 +19,7 @@ Mockup: https://claude.ai/artifact/QpNekRPp7JcyRPtifACrhv
      `portal()` → `{ action: 'portal' }` → `{ url }`. Then `location.href = url`.
    - live `profile()`: also select `pro_until, sub_status, sub_interval, cancel_at_period_end` and return them.
    - demo: `checkout()` / `portal()` return `{ demo: true }`; the app then says "Payments aren't connected in the
-     demo. Use code OMEGA-DEMO."
+     demo. Use code AVRIX-DEMO."
 2. `src/ui/pro.js` (the Pro sheet that `openPro(reason)` shows): above the code box, two plan cards (6 months
    "$90 · $15 a month · Save 21%", preselected; Monthly "$18.99"), a **Continue** button calling
    `app.B.checkout(S.ui.proPlan)`, and fine print: "Renews automatically at this price until you cancel. Cancel
@@ -36,7 +36,7 @@ Mockup: https://claude.ai/artifact/QpNekRPp7JcyRPtifACrhv
 ## Your steps (Stripe, about 30 minutes, after the Supabase setup)
 1. Create a Stripe account (stripe.com) and finish **Activate payments** (your legal name or LLC, bank, tax ID).
    Use **Test mode** first.
-2. **Product catalog › Add product** "OMEGA Pro" with two recurring prices: $18.99 monthly, and $90 every
+2. **Product catalog › Add product** "AVRIX Pro" with two recurring prices: $18.99 monthly, and $90 every
    **6 months** (choose "Custom" interval: every 6 months). Copy both price IDs (`price_…`).
 3. **Settings › Billing › Customer portal:** turn on cancel, update payment method, and invoices; add your
    Terms and Privacy links (package 01).

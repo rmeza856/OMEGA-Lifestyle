@@ -1,4 +1,4 @@
--- OMEGA Lifestyle: Stripe subscriptions. Run in Supabase SQL Editor after the earlier migrations.
+-- AVRIX: Stripe subscriptions. Run in Supabase SQL Editor after the earlier migrations.
 -- Written only by the "billing" edge function (service role); people can read their own row, never change it.
 alter table public.profiles add column if not exists stripe_customer_id text unique;
 alter table public.profiles add column if not exists stripe_subscription_id text;
