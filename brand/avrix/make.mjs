@@ -44,8 +44,21 @@ function word(colors) {
   paths.push(poly([[x + D, 0], [x + D + W, 0], [x + W, C], [x, C]]));
   const letters = `<g fill="${colors.word}" stroke="${colors.word}" stroke-width="${r(2 * SOFT)}" stroke-linejoin="round">` +
     paths.map((d) => `<path d="${d}" fill-rule="evenodd"/>`).join('') + '</g>';
-  return { svg: logo + letters, left: Ac - aW / 2, right: x + D + W + SOFT };
+  return { logo, letters, left: Ac - aW / 2, right: x + D + W + SOFT };
 }
+
+// neon-style glow: three soft copies of the shape in the glow color under the crisp shape (sizes in the element's units)
+let gid = 0;
+function glowFilter(id, color, [s1, s2, s3], strength = 1) {
+  const layer = (sd, op, n) => `<feGaussianBlur in="col" stdDeviation="${r(sd)}" result="${n}b"/>` +
+    `<feComponentTransfer in="${n}b" result="${n}"><feFuncA type="linear" slope="${op}"/></feComponentTransfer>`;
+  return `<filter id="${id}" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">` +
+    `<feFlood flood-color="${color}"/><feComposite in2="SourceAlpha" operator="in" result="col"/>` +
+    layer(s1, strength, 'g1') + layer(s2, 0.8 * strength, 'g2') + layer(s3, 0.6 * strength, 'g3') +
+    `<feMerge><feMergeNode in="g3"/><feMergeNode in="g2"/><feMergeNode in="g1"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+}
+const ambient = (id, color, op) => `<radialGradient id="${id}"><stop offset="0" stop-color="${color}" stop-opacity="${op}"/>` +
+  `<stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
 
 // tight logo on its own (viewBox in the 1024 grid)
 function markSvg(color, { x = 0, y = 0, h } = {}) {
@@ -67,9 +80,27 @@ function banner(c) {
   const tagEl = `<text x="${Wd / 2}" y="${tagY}" text-anchor="middle" textLength="${r(wW)}" lengthAdjust="spacing" font-family="Inter" ` +
     `font-weight="600" font-size="40" fill="${c.tag}" fill-opacity="${c.tagOpacity ?? 1}" xml:space="preserve">${tag}</text>`;
   const ghost = markSvg(c.ghost, { x: 2380, y: -120, h: 1240 }).svg.replace('<svg ', `<svg opacity="${c.ghostOpacity ?? 0.035}" `);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}">` +
-    `<rect width="${Wd}" height="${Hd}" fill="${c.bg}"/>${ghost}` +
-    `<g transform="translate(${r(x0)} ${top}) scale(${r(k)})">${w.svg}</g>${tagEl}</svg>`;
+  let defs = '', light = '', logo = w.logo;
+  if (c.glow) { // glow sizes are in banner pixels, divided by k because the word is scaled
+    const id = `glow${++gid}`, g = c.glow;
+    defs = `<defs>${glowFilter(id, g.color, [6 / k, 22 / k, 64 / k], g.strength)}${ambient(id + 'a', g.ambient, g.ambientOpacity)}</defs>`;
+    light = `<ellipse cx="${r(x0)}" cy="${r(top + cap * 0.55)}" rx="760" ry="480" fill="url(#${id}a)"/>`;
+    logo = `<g filter="url(#${id})">${w.logo}</g>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}">${defs}` +
+    `<rect width="${Wd}" height="${Hd}" fill="${c.bg}"/>${light}${ghost}` +
+    `<g transform="translate(${r(x0)} ${top}) scale(${r(k)})">${logo}${w.letters}</g>${tagEl}</svg>`;
+}
+
+// app-style icon with the purple glow, clipped to the rounded tile
+function glowIcon(c) {
+  const id = `glow${++gid}`, g = c.glow;
+  return mark('refined', { a: c.a, bar: c.bar }, { title: 'AVRIX' })
+    .replace('<svg ', '<svg width="1024" height="1024" ')
+    .replace('fill="#0E0E0E"/>', `fill="${c.bg}"/><defs>${glowFilter(id, g.color, [5, 18, 52], g.strength)}${ambient(id + 'a', g.ambient, g.ambientOpacity)}` +
+      `<clipPath id="${id}c"><rect width="1024" height="1024" rx="229"/></clipPath></defs>` +
+      `<g clip-path="url(#${id}c)"><circle cx="512" cy="494" r="470" fill="url(#${id}a)"/><g filter="url(#${id})">`)
+    .replace(/<\/g><\/svg>$/, '</g></g></g></svg>');
 }
 
 const dark = { bg: INK, word: WHITE, tag: '#8E948F', ghost: WHITE };
@@ -83,6 +114,13 @@ const COMBOS = [
   ['on-lime', 'Black on lime', { bg: LIME, a: INK, bar: INK, word: INK, tag: INK, tagOpacity: 0.6, accent: INK, ghost: INK, ghostOpacity: 0.06 }],
   ['light', 'Black + orange bar on white', { bg: '#F4F4F1', a: INK, bar: ORANGE, word: INK, tag: INK, tagOpacity: 0.55, accent: ORANGE, ghost: INK, ghostOpacity: 0.04 }],
 ];
+// dark theme with a glowing purple A (owner's request)
+const night = { bg: '#0A0910', word: WHITE, tag: '#8F8A9C', accent: '#B994FF', ghost: WHITE, ghostOpacity: 0.03 };
+const GLOWS = [
+  ['purple-glow', 'Purple glow', { ...night, a: '#A970FF', bar: '#A970FF', glow: { color: '#8B3DFF', ambient: '#7B2FF7', ambientOpacity: 0.22, strength: 1 } }],
+  ['neon-purple', 'Neon purple', { ...night, a: '#F4ECFF', bar: '#F4ECFF', glow: { color: '#9D5CFF', ambient: '#7B2FF7', ambientOpacity: 0.26, strength: 1.5 } }],
+];
+COMBOS.push(...GLOWS);
 
 // ---- render ----
 mkdirSync(out('banners'), { recursive: true });
@@ -95,12 +133,13 @@ const jobs = [
   ['avrix-icon.png', icon, 1024, 1024, true],
   ['avrix-mark.png', solo.svg.replace('<svg ', `<svg width="${soloW}" height="${soloH}" `), soloW, soloH, true],
   ...COMBOS.map(([id, , c]) => [`banners/banner-${id}.png`, banner(c), 3000, 1000, false]),
+  ...GLOWS.map(([id, , c]) => [`avrix-icon-${id}.png`, glowIcon(c), 1024, 1024, true]),
 ];
 // overview: every banner, labelled, two per row
 const sheet = `<div style="display:grid;grid-template-columns:repeat(2,1000px);gap:56px 40px;padding:48px;background:#E9EBE7;font:600 22px Inter">` +
   COMBOS.map(([, name, c]) => `<div style="display:grid;gap:14px"><div style="width:1000px;height:333px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #0001">` +
     banner(c).replace('width="3000" height="1000"', 'width="1000" height="333.33"') + `</div><div style="color:#121413">${name}</div></div>`).join('') + '</div>';
-jobs.push(['banners/all-colors.png', sheet, 2136, 4 * 333 + 3 * 56 + 4 * 40 + 96, false]);
+jobs.push(['banners/all-colors.png', sheet, 2136, 900, false]);
 
 const browser = await chromium.launch();
 for (const [file, html, w, h, clear] of jobs) {
